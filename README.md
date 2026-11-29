@@ -2,8 +2,9 @@
 
 A wall-mounted tablet dashboard for home. **Hjem** tab: departures towards Oslo (Entur) and weather
 (MET Norway). **Energi** tab: electricity spot price (NO1) vs. Norgespris, with today's and tomorrow's
-price curve. **Musikk** tab: Spotify for the household account (now playing, controls, playlists,
-search, devices), plus a one-line mini player on Hjem.
+price curve. **Kontroller** tab: everything you control on one page: Spotify (simple player that
+expands to playlists, search and devices) plus lighting and heating (**mocked** until Home Assistant),
+and a one-line mini player on Hjem.
 Norwegian UI, Scandinavian warm style (light by day, dark 18–08, toggle in the header), landscape first. Runs on free tiers only (Vercel Hobby, GitHub Free).
 
 Planning and decisions: Trello board "InfoPad" (cards marked `*C*` are written by Claude).
@@ -120,19 +121,24 @@ App icons: `node scripts/generate-app-icons.mjs` regenerates `public/icons/` fro
 - "Billigste 3 timer": cheapest consecutive window from the current hour onwards (today + tomorrow),
   e.g. for deciding when to charge the car at a spot-priced public charger.
 
-## Spotify (Musikk tab)
+## Kontroller tab (Spotify + mocked lights/heating)
 
+- Normal view: Musikk, Lys and Varme side by side. Tapping the player expands it (playlists, search,
+  devices); Lys and Varme shrink to one-line tiles. "Lukk", tapping a tile or Escape goes back.
+  `/kontroller?vis=musikk` opens the player directly (used by the mini player and after connecting).
+- **Lys and Varme are mock data** (`src/lib/controls/mock.ts`), marked with a dashed outline and a
+  "Mockdata" banner. Changes only live in the browser. Home Assistant replaces them (Milestone 6).
 - One household Spotify Premium account. InfoPad is still protected only by the unlock link
   (Clerk login comes before the wall tablet; see Trello).
 - **Setup:** create an app at developer.spotify.com (Web API, Development mode) with the redirect URIs
   `https://<your-vercel-domain>/api/spotify/callback` and `http://127.0.0.1:3000/api/spotify/callback`
   (Spotify rejects `localhost`, so open the dev server at `http://127.0.0.1:3000` and unlock there).
   Create a Neon database via Vercel → Storage, set the env vars above, then run the migration:
-  `pnpm db:migrate`. Open Musikk → "Koble til Spotify".
+  `pnpm db:migrate`. Open Kontroller → "Koble til Spotify".
 - **Flow:** `/api/spotify/login` → Spotify consent (Authorization Code flow, `state` cookie against
   CSRF) → `/api/spotify/callback` stores the tokens **encrypted** (AES-256-GCM) in the `spotify_auth`
   table. Access tokens are refreshed on the server; tokens never reach the browser or the logs.
-- **Polling:** `/api/spotify/state` every 5 s while Musikk is open; the mini player every 30 s on Hjem
+- **Polling:** `/api/spotify/state` every 5 s while Kontroller is open; the mini player every 30 s on Hjem
   (landscape only), paused during the night pause. Controls are Server Actions (`src/app/spotify-actions.ts`).
 - **Schema changes:** edit `src/db/schema.ts`, then `pnpm db:generate` and `pnpm db:migrate`.
 
@@ -147,6 +153,7 @@ src/
   lib/entur/         Entur client + departure filtering (tested)
   lib/met/           MET client + forecast/nowcast/sunrise logic (tested)
   lib/power/         electricity prices client + hourly/cheapest-window logic (tested)
+  components/controls/ Kontroller tab: board (expand/shrink), mocked lights + heating
   lib/spotify/       Spotify OAuth, token storage/refresh, Web API wrapper, mapping (tested)
   lib/crypto.ts      AES-256-GCM for tokens at rest (tested)
   db/                Drizzle schema + Neon client; migrations in drizzle/

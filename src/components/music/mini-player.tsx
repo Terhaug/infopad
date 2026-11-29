@@ -16,7 +16,7 @@ const getQuiet = () => isWithinHours(Date.now(), REFRESH.quietHours);
 const getServerQuiet = () => true;
 
 /**
- * One line "♪ Song – Artist" in the header on Hjem while something is playing. Tap → Musikk.
+ * One line "♪ Song – Artist" in the header on Hjem while something is playing. Tap → the music player on Kontroller.
  * Landscape only: in portrait the header has no room (the wall tablet runs in landscape).
  */
 export function MiniPlayer() {
@@ -29,7 +29,7 @@ export function MiniPlayer() {
   if (!enabled || !track) return null;
   return (
     <Link
-      href="/musikk"
+      href="/kontroller?vis=musikk"
       className="hidden max-w-[24rem] min-w-0 animate-in items-center gap-2 rounded-full bg-card px-4 py-2 text-base shadow-card duration-700 fade-in landscape:flex"
     >
       <Music className="size-4 shrink-0 text-sage" aria-hidden />

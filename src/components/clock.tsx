@@ -28,7 +28,7 @@ export function Clock({ children }: { children?: ReactNode }) {
         {formatClock(now)}
       </time>
       <div className="flex flex-col gap-0.5">
-        <span className="text-xl text-muted-foreground md:text-2xl">{formatLongDate(now)}</span>
+        <span className="text-xl text-muted-foreground md:landscape:text-2xl">{formatLongDate(now)}</span>
         {children}
       </div>
     </div>

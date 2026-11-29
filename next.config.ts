@@ -20,6 +20,10 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  async redirects() {
+    // The Musikk tab became part of Kontroller (2026-11-29).
+    return [{ source: "/musikk", destination: "/kontroller?vis=musikk", permanent: false }];
+  },
   async headers() {
     return [
       {

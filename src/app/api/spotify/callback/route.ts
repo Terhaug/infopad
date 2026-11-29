@@ -3,11 +3,11 @@ import { NextResponse, type NextRequest } from "next/server";
 import { redirectUri, STATE_COOKIE, stateMatches } from "@/lib/spotify/oauth";
 import { connect } from "@/lib/spotify/tokens";
 
-/** Spotify redirects here after consent. Verifies `state`, stores the tokens (encrypted), goes to Musikk. */
+/** Spotify redirects here after consent. Verifies `state`, stores the tokens (encrypted), opens the music player on Kontroller. */
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = request.nextUrl;
   const back = (result: "ok" | "avbrutt" | "feil") => {
-    const response = NextResponse.redirect(new URL(`/musikk?spotify=${result}`, origin));
+    const response = NextResponse.redirect(new URL(`/kontroller?spotify=${result}&vis=musikk`, origin));
     response.cookies.delete({ name: STATE_COOKIE, path: "/api/spotify/callback" });
     return response;
   };

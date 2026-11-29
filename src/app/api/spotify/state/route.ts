@@ -5,7 +5,7 @@ import { playerErrorMessage } from "@/lib/spotify/map";
 import { SpotifyNotConnected } from "@/lib/spotify/tokens";
 
 /**
- * What's playing (polled by the Musikk tab and the mini player). `?devices=1` also lists devices.
+ * What's playing (polled by the music widget on Kontroller and the mini player). `?devices=1` also lists devices.
  * Tokens never leave the server; this only returns display data.
  */
 export async function GET(request: NextRequest) {
