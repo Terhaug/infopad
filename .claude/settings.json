@@ -1,0 +1,66 @@
+{
+  "enableAllProjectMcpServers": true,
+  "permissions": {
+    "allow": [
+      "mcp__trello__get_active_board_info",
+      "mcp__trello__get_lists",
+      "mcp__trello__get_cards_by_list_id",
+      "mcp__trello__get_card",
+      "mcp__trello__get_card_comments",
+      "mcp__trello__get_card_history",
+      "mcp__trello__get_checklist_items",
+      "mcp__trello__get_checklist_by_name",
+      "mcp__trello__get_board_labels",
+      "mcp__trello__get_recent_activity",
+      "mcp__trello__add_card_to_list",
+      "mcp__trello__update_card_details",
+      "mcp__trello__add_comment",
+      "mcp__trello__create_checklist",
+      "mcp__trello__add_checklist_item",
+      "mcp__trello__update_checklist_item",
+      "mcp__trello__add_list_to_board"
+    ],
+    "deny": [
+      "mcp__trello__list_boards",
+      "mcp__trello__list_workspaces",
+      "mcp__trello__list_boards_in_workspace",
+      "mcp__trello__set_active_board",
+      "mcp__trello__set_active_workspace",
+      "mcp__trello__create_board",
+      "mcp__trello__get_my_cards",
+      "mcp__trello__archive_card",
+      "mcp__trello__archive_list",
+      "mcp__trello__move_card",
+      "mcp__trello__copy_card",
+      "mcp__trello__copy_checklist",
+      "mcp__trello__update_list",
+      "mcp__trello__update_list_position",
+      "mcp__trello__delete_comment",
+      "mcp__trello__update_comment",
+      "mcp__trello__delete_checklist_item",
+      "mcp__trello__delete_label",
+      "mcp__trello__update_label",
+      "mcp__trello__create_label",
+      "mcp__trello__assign_member_to_card",
+      "mcp__trello__remove_member_from_card",
+      "mcp__trello__update_card_custom_field",
+      "mcp__trello__attach_image_to_card",
+      "mcp__trello__attach_file_to_card",
+      "mcp__trello__attach_data_to_card",
+      "mcp__trello__attach_image_data_to_card",
+      "mcp__trello__download_attachment",
+      "mcp__trello__watch_card",
+      "mcp__trello__watch_list",
+      "mcp__trello__add_cards_to_list",
+      "mcp__trello__perform_system_repair"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "mcp__trello__.*",
+        "hooks": [{ "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/tools/trello_guard.py\"" }]
+      }
+    ]
+  }
+}

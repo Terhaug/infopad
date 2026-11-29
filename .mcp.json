@@ -1,0 +1,7 @@
+{
+  "mcpServers": {
+    "trello": {
+      "command": "./tools/trello-mcp.sh"
+    }
+  }
+}

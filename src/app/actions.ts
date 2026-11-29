@@ -1,0 +1,44 @@
+"use server";
+
+import { refresh, updateTag } from "next/cache";
+import { DEPARTURES_TAG } from "@/lib/entur/client";
+import {
+  allPlaces,
+  forecastTag,
+  getForecast,
+  getNowcast,
+  homePlace,
+  NOWCAST_TAG,
+  type Fetched,
+} from "@/lib/met/client";
+
+/** "Oppdater" on departures: always fetch fresh data from Entur. */
+export async function refreshDepartures() {
+  updateTag(DEPARTURES_TAG);
+  refresh();
+}
+
+/**
+ * "Oppdater" on weather: only refetch sources whose MET Expires has passed
+ * (MET terms of use). Otherwise the cached copy already is MET's latest data.
+ * A source that failed has nothing cached, so it is invalidated to retry.
+ */
+export async function refreshWeather() {
+  const now = Date.now();
+  const sources: { tag: string; load: () => Promise<Fetched<unknown>> }[] = [
+    ...allPlaces().map((place) => ({ tag: forecastTag(place.key), load: () => getForecast(place) })),
+    { tag: NOWCAST_TAG, load: () => getNowcast(homePlace()) },
+  ];
+
+  await Promise.all(
+    sources.map(async ({ tag, load }) => {
+      try {
+        const { expiresAt } = await load();
+        if (new Date(expiresAt).getTime() <= now) updateTag(tag);
+      } catch {
+        updateTag(tag);
+      }
+    }),
+  );
+  refresh();
+}

@@ -1,0 +1,35 @@
+# dependencies
+/node_modules
+/.pnp
+.pnp.*
+
+# testing
+/coverage
+
+# next.js
+/.next/
+/out/
+/build
+
+# misc
+.DS_Store
+*.pem
+__pycache__/
+
+# debug
+npm-debug.log*
+.pnpm-debug.log*
+
+# env files: never commit secrets (Trello keys, device secret, email, home coordinates)
+.env*
+!.env.example
+
+# claude code local settings
+.claude/settings.local.json
+
+# vercel
+.vercel
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts

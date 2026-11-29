@@ -1,0 +1,5 @@
+pnpm-lock.yaml
+public/weather-icons
+.next
+node_modules
+tools

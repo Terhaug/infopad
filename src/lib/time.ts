@@ -1,0 +1,76 @@
+import { TIME_ZONE } from "@/config/infopad";
+
+const clockFormat = new Intl.DateTimeFormat("nb-NO", {
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+  timeZone: TIME_ZONE,
+});
+
+/** "07:42" in Oslo time. */
+export function formatClock(value: Date | string | number): string {
+  const parts = clockFormat.formatToParts(new Date(value));
+  const hour = parts.find((p) => p.type === "hour")?.value ?? "00";
+  const minute = parts.find((p) => p.type === "minute")?.value ?? "00";
+  return `${hour}:${minute}`;
+}
+
+const hourFormat = new Intl.DateTimeFormat("nb-NO", {
+  hour: "numeric",
+  hourCycle: "h23",
+  timeZone: TIME_ZONE,
+});
+
+/** Hour of day (0–23) in Oslo time. */
+export function osloHour(value: Date | string | number): number {
+  return Number(hourFormat.format(new Date(value))) % 24;
+}
+
+const dateKeyFormat = new Intl.DateTimeFormat("en-CA", {
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  timeZone: TIME_ZONE,
+});
+
+/** "2026-11-30" — the calendar date in Oslo. */
+export function osloDateKey(value: Date | string | number): string {
+  return dateKeyFormat.format(new Date(value));
+}
+
+const longDateFormat = new Intl.DateTimeFormat("nb-NO", {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  timeZone: TIME_ZONE,
+});
+
+/** "Mandag 30. november" */
+export function formatLongDate(value: Date | string | number): string {
+  return capitalize(longDateFormat.format(new Date(value)));
+}
+
+export function capitalize(text: string): string {
+  return text.charAt(0).toLocaleUpperCase("nb-NO") + text.slice(1);
+}
+
+const weekdayFormat = new Intl.DateTimeFormat("nb-NO", {
+  weekday: "long",
+  timeZone: TIME_ZONE,
+});
+
+/** "mandag" */
+export function formatWeekday(value: Date | string | number): string {
+  return weekdayFormat.format(new Date(value));
+}
+
+/** True inside [start, end) local hours. Handles windows that wrap midnight. */
+export function isWithinHours(
+  value: Date | string | number,
+  window: { start: number; end: number },
+): boolean {
+  const hour = osloHour(value);
+  if (window.start === window.end) return false;
+  if (window.start < window.end) return hour >= window.start && hour < window.end;
+  return hour >= window.start || hour < window.end;
+}
