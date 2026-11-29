@@ -204,3 +204,18 @@ describe("eventTimeLabel", () => {
     expect(eventTimeLabel(night, "2026-12-02", clock)).toBe("til 05:00");
   });
 });
+
+describe("mockCalendarEvents", () => {
+  it("gives today 3 events and every day of the week 1–3 events", async () => {
+    const { mockCalendarEvents } = await import("./mock");
+    for (const iso of ["2026-11-30T08:00:00Z", "2026-11-30T21:30:00Z", "2027-03-27T12:00:00Z"]) {
+      const now = new Date(iso);
+      const week = buildWeek(mockCalendarEvents(now), now);
+      expect(week[0].events).toHaveLength(3);
+      for (const day of week) {
+        expect(day.events.length).toBeGreaterThanOrEqual(1);
+        expect(day.events.length).toBeLessThanOrEqual(3);
+      }
+    }
+  });
+});

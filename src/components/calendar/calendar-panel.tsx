@@ -5,6 +5,7 @@ import { refreshCalendar } from "@/app/actions";
 import { useHomeExpand } from "@/components/home/home-board";
 import { RefreshButton } from "@/components/refresh-button";
 import { Card } from "@/components/ui/card";
+import { MockBanner } from "@/components/controls/control-card";
 import { Freshness } from "@/components/freshness";
 import { CALENDAR, STALE_AFTER_SECONDS } from "@/config/infopad";
 import { eventTimeLabel, isOngoing, type CalEvent, type Compact, type Day } from "@/lib/calendar/days";
@@ -13,7 +14,7 @@ import { cn } from "@/lib/utils";
 
 type Props =
   | { state: "unconfigured" | "error" }
-  | { state: "ok"; now: string; compact: Compact; week: Day[]; updatedAt: string };
+  | { state: "ok"; now: string; compact: Compact; week: Day[]; updatedAt: string; mock: boolean };
 
 const TITLE = "Kalender";
 
@@ -55,7 +56,7 @@ export function CalendarPanel(props: Props) {
       aria-label="Åpne kalenderen for hele uken"
       className="min-h-0 cursor-pointer gap-2 px-5 py-4"
     >
-      <Header hint />
+      <Header hint mock={props.mock} />
       {compact.kind === "today" && (
         <ul className="flex flex-col gap-1.5">
           {compact.events.slice(0, CALENDAR.compactLines).map((e) => (
@@ -82,12 +83,13 @@ export function CalendarPanel(props: Props) {
   );
 }
 
-function Header({ hint = false }: { hint?: boolean }) {
+function Header({ hint = false, mock = false }: { hint?: boolean; mock?: boolean }) {
   return (
     <div className="flex items-center justify-between gap-3">
       <h2 className="flex items-center gap-2 text-sm font-medium tracking-[0.18em] text-muted-foreground uppercase">
         <CalendarDays className="size-4" aria-hidden /> {TITLE}
       </h2>
+      {mock && <MockBanner compact />}
       {hint && (
         <span className="flex items-center text-sm text-muted-foreground">
           Uke <ChevronRight className="size-4" aria-hidden />
@@ -119,11 +121,13 @@ function WeekView({
   now,
   week,
   updatedAt,
+  mock,
   onClose,
 }: {
   now: string;
   week: Day[];
   updatedAt: string;
+  mock: boolean;
   onClose: () => void;
 }) {
   return (
@@ -132,6 +136,7 @@ function WeekView({
         <h2 className="flex items-center gap-2 text-sm font-medium tracking-[0.18em] text-muted-foreground uppercase">
           <CalendarDays className="size-4" aria-hidden /> {TITLE} · neste {week.length} dager
         </h2>
+        {mock && <MockBanner compact />}
         <button
           type="button"
           onClick={onClose}

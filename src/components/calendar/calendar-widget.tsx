@@ -23,6 +23,7 @@ export async function CalendarWidget() {
       compact={compactView(data.events, now, CALENDAR.days)}
       week={buildWeek(data.events, now, CALENDAR.days)}
       updatedAt={data.fetchedAt}
+      mock={data.mock ?? false}
     />
   );
 }
