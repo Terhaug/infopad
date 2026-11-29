@@ -43,7 +43,10 @@ const tick = (cb: () => void) => {
   const id = setInterval(cb, 1000);
   return () => clearInterval(id);
 };
-const useNow = () => useSyncExternalStore(tick, Date.now, () => 0);
+// The snapshot must stay identical between reads (React compares it), so round to whole seconds.
+// A raw Date.now() changes every millisecond and makes React re-render in an endless loop.
+const nowSecond = () => Math.floor(Date.now() / 1000) * 1000;
+const useNow = () => useSyncExternalStore(tick, nowSecond, () => 0);
 
 function formatMs(ms: number) {
   const s = Math.max(0, Math.floor(ms / 1000));
@@ -75,7 +78,8 @@ export function MusicWidget({
 }) {
   const { state, setState, fetchedAt, refresh } = useSpotifyState({
     intervalSeconds: SPOTIFY.pollSeconds,
-    devices: expanded,
+    // Always: the compact player needs a device to start playback on when nothing is active.
+    devices: true,
     enabled: status === "connected",
   });
   const [message, setMessage] = useState<string | null>(notice ?? null);
