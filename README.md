@@ -1,7 +1,7 @@
 # InfoPad
 
-A wall-mounted tablet dashboard for home. **Hjem** tab: departures towards Oslo (Entur) and weather
-(MET Norway). **Energi** tab: electricity spot price (NO1) vs. Norgespris, with today's and tomorrow's
+A wall-mounted tablet dashboard for home. **Hjem** tab: departures towards Oslo (Entur), weather
+(MET Norway) and the household's shared iCloud calendar (tap for the week). **Energi** tab: electricity spot price (NO1) vs. Norgespris, with today's and tomorrow's
 price curve. **Kontroller** tab: everything you control on one page: Spotify (simple player that
 expands to playlists, search and devices) plus lighting and heating (**mocked** until Home Assistant),
 and a one-line mini player on Hjem.
@@ -124,6 +124,18 @@ App icons: `node scripts/generate-app-icons.mjs` regenerates `public/icons/` fro
 - "Billigste 3 timer": cheapest consecutive window from the current hour onwards (today + tomorrow),
   e.g. for deciding when to charge the car at a spot-priced public charger.
 
+## Calendar (Hjem)
+
+- Only the household's **shared iCloud calendar**, via its read-only "Public Calendar" link in
+  `CALENDAR_ICS_URL` (only the calendar's owner can create it: Calendar app → Calendars → (i) → Public
+  Calendar → Share Link). Fetched on the server every 15 min, never sent to the browser or logged.
+  If the link leaks: turn Public Calendar off and on for a new link, then update the env var.
+- Parsed with `ical.js`: recurring events (RRULE/EXDATE/moved occurrences), all-day and multi-day
+  events, events across midnight, Europe/Oslo incl. DST (`src/lib/calendar/`, tested).
+- **Compact** (under departures): today's remaining events, else the next one, else "Ingen avtaler
+  denne uken". **Tap → week view** (7 days); departures and weather shrink to one-line tiles. Closes
+  with "Lukk", a tile, Escape, or after 2 minutes without touch (`CALENDAR.autoCloseSeconds`).
+
 ## Sign-in and devices
 
 - **Google sign-in** via [Better Auth](https://www.better-auth.com) (`src/lib/access/auth.ts`), sessions
@@ -180,6 +192,8 @@ src/
   lib/met/           MET client + forecast/nowcast/sunrise logic (tested)
   lib/power/         electricity prices client + hourly/cheapest-window logic (tested)
   components/controls/ Kontroller tab: board (expand/shrink), mocked lights + heating
+  lib/calendar/      iCloud feed client, ICS parsing, week/compact logic (tested)
+  components/home/   Hjem board (expand calendar, shrink departures/weather to tiles)
   lib/access/        sign-in (Better Auth), allowlist, device keys, safe redirects (tested)
   lib/spotify/       Spotify OAuth, token storage/refresh, Web API wrapper, mapping (tested)
   lib/crypto.ts      AES-256-GCM for tokens at rest (tested)

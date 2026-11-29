@@ -79,6 +79,8 @@ export const REFRESH = {
   sunSeconds: 12 * 60 * 60,
   /** Electricity prices (hvakosterstrommen.no). Tomorrow's prices are published ~13:00. */
   pricesSeconds: 60 * 60,
+  /** Shared iCloud calendar (iCloud itself publishes changes with a few minutes' delay). */
+  calendarSeconds: 15 * 60,
   /** No automatic refresh in this local-time window (hours, [start, end)). Saves Vercel invocations. */
   quietHours: { start: 0, end: 5 },
 } as const;
@@ -91,6 +93,17 @@ export const STALE_AFTER_SECONDS = {
   departures: 3 * 60,
   weather: 3 * REFRESH.forecastSeconds,
   power: 3 * REFRESH.pricesSeconds,
+  calendar: 3 * REFRESH.calendarSeconds,
+} as const;
+
+/** Calendar widget on Hjem. */
+export const CALENDAR = {
+  /** Days shown in the week view (from today). */
+  days: 7,
+  /** Lines in the compact widget before "+N til i dag". */
+  compactLines: 3,
+  /** The week view closes by itself after this long without a touch. */
+  autoCloseSeconds: 2 * 60,
 } as const;
 
 export const KIOSK = {

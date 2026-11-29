@@ -3,6 +3,7 @@
 import { refresh, updateTag } from "next/cache";
 import { DEPARTURES_TAG } from "@/lib/entur/client";
 import { PRICES_TAG } from "@/lib/power/client";
+import { CALENDAR_TAG } from "@/lib/calendar/client";
 import {
   allPlaces,
   forecastTag,
@@ -47,5 +48,11 @@ export async function refreshWeather() {
 /** "Oppdater" on electricity prices (hvakosterstrommen.no has no usage limits we know of). */
 export async function refreshPower() {
   updateTag(PRICES_TAG);
+  refresh();
+}
+
+/** "Oppdater" on the calendar: fetch the iCloud feed again now. */
+export async function refreshCalendar() {
+  updateTag(CALENDAR_TAG);
   refresh();
 }
