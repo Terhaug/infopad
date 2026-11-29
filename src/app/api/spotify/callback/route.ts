@@ -1,11 +1,12 @@
 import { unstable_rethrow } from "next/navigation";
 import { NextResponse, type NextRequest } from "next/server";
-import { redirectUri, STATE_COOKIE, stateMatches } from "@/lib/spotify/oauth";
+import { redirectUri, requestOrigin, STATE_COOKIE, stateMatches } from "@/lib/spotify/oauth";
 import { connect } from "@/lib/spotify/tokens";
 
 /** Spotify redirects here after consent. Verifies `state`, stores the tokens (encrypted), opens the music player on Kontroller. */
 export async function GET(request: NextRequest) {
-  const { searchParams, origin } = request.nextUrl;
+  const { searchParams } = request.nextUrl;
+  const origin = requestOrigin(request.headers, request.nextUrl);
   const back = (result: "ok" | "avbrutt" | "feil") => {
     const response = NextResponse.redirect(new URL(`/kontroller?spotify=${result}&vis=musikk`, origin));
     response.cookies.delete({ name: STATE_COOKIE, path: "/api/spotify/callback" });
