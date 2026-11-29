@@ -2,7 +2,8 @@
 
 A wall-mounted tablet dashboard for home. **Hjem** tab: departures towards Oslo (Entur) and weather
 (MET Norway). **Energi** tab: electricity spot price (NO1) vs. Norgespris, with today's and tomorrow's
-price curve.
+price curve. **Musikk** tab: Spotify for the household account (now playing, controls, playlists,
+search, devices), plus a one-line mini player on Hjem.
 Norwegian UI, Scandinavian warm style (light by day, dark 18–08, toggle in the header), landscape first. Runs on free tiers only (Vercel Hobby, GitHub Free).
 
 Planning and decisions: Trello board "InfoPad" (cards marked `*C*` are written by Claude).
@@ -41,13 +42,16 @@ CI runs lint, format check, typecheck and tests on every push and PR.
 
 Set them in `.env.local` locally and in Vercel (Settings → Environment Variables, Production + Preview).
 
-| Variable            | Example                       | Notes                                         |
-| ------------------- | ----------------------------- | --------------------------------------------- |
-| `HOME_LAT`          | `59.8xxx`                     | Home latitude, max 4 decimals                 |
-| `HOME_LON`          | `10.8xxx`                     | Home longitude                                |
-| `DEVICE_SECRET`     | `openssl rand -hex 32`        | Unlock key. Rotating it logs out every device |
-| `MET_USER_AGENT`    | `infopad/1.0 you@example.com` | Required by MET's terms of service            |
-| `ENTUR_CLIENT_NAME` | `privat-infopad`              | Optional, `<company>-<application>`           |
+| Variable                                      | Example                       | Notes                                                                   |
+| --------------------------------------------- | ----------------------------- | ----------------------------------------------------------------------- |
+| `HOME_LAT`                                    | `59.8xxx`                     | Home latitude, max 4 decimals                                           |
+| `HOME_LON`                                    | `10.8xxx`                     | Home longitude                                                          |
+| `DEVICE_SECRET`                               | `openssl rand -hex 32`        | Unlock key. Rotating it logs out every device                           |
+| `MET_USER_AGENT`                              | `infopad/1.0 you@example.com` | Required by MET's terms of service                                      |
+| `ENTUR_CLIENT_NAME`                           | `privat-infopad`              | Optional, `<company>-<application>`                                     |
+| `SPOTIFY_CLIENT_ID` / `SPOTIFY_CLIENT_SECRET` | from the Spotify app          | Secret: mark Sensitive in Vercel                                        |
+| `DATABASE_URL` / `DATABASE_URL_UNPOOLED`      | from Vercel → Storage → Neon  | Pooled for the app, unpooled for migrations                             |
+| `TOKEN_ENCRYPTION_KEY`                        | `openssl rand -base64 32`     | Encrypts Spotify tokens at rest. Changing it means reconnecting Spotify |
 
 ## How it works
 
@@ -116,6 +120,22 @@ App icons: `node scripts/generate-app-icons.mjs` regenerates `public/icons/` fro
 - "Billigste 3 timer": cheapest consecutive window from the current hour onwards (today + tomorrow),
   e.g. for deciding when to charge the car at a spot-priced public charger.
 
+## Spotify (Musikk tab)
+
+- One household Spotify Premium account. InfoPad is still protected only by the unlock link
+  (Clerk login comes before the wall tablet; see Trello).
+- **Setup:** create an app at developer.spotify.com (Web API, Development mode) with the redirect URIs
+  `https://<your-vercel-domain>/api/spotify/callback` and `http://127.0.0.1:3000/api/spotify/callback`
+  (Spotify rejects `localhost`, so open the dev server at `http://127.0.0.1:3000` and unlock there).
+  Create a Neon database via Vercel → Storage, set the env vars above, then run the migration:
+  `pnpm db:migrate`. Open Musikk → "Koble til Spotify".
+- **Flow:** `/api/spotify/login` → Spotify consent (Authorization Code flow, `state` cookie against
+  CSRF) → `/api/spotify/callback` stores the tokens **encrypted** (AES-256-GCM) in the `spotify_auth`
+  table. Access tokens are refreshed on the server; tokens never reach the browser or the logs.
+- **Polling:** `/api/spotify/state` every 5 s while Musikk is open; the mini player every 30 s on Hjem
+  (landscape only), paused during the night pause. Controls are Server Actions (`src/app/spotify-actions.ts`).
+- **Schema changes:** edit `src/db/schema.ts`, then `pnpm db:generate` and `pnpm db:migrate`.
+
 ## Project layout
 
 ```
@@ -127,6 +147,9 @@ src/
   lib/entur/         Entur client + departure filtering (tested)
   lib/met/           MET client + forecast/nowcast/sunrise logic (tested)
   lib/power/         electricity prices client + hourly/cheapest-window logic (tested)
+  lib/spotify/       Spotify OAuth, token storage/refresh, Web API wrapper, mapping (tested)
+  lib/crypto.ts      AES-256-GCM for tokens at rest (tested)
+  db/                Drizzle schema + Neon client; migrations in drizzle/
   lib/kiosk.ts       staleness, nightly reload and new-build checks (tested)
   proxy.ts           device-cookie protection
 scripts/            generate-weather-icons.py (Meteocons → static, palette-coloured icons),
@@ -146,5 +169,6 @@ tools/               Trello helpers for Claude Code (not part of the app)
 
 - Entur JourneyPlanner v3: <https://developer.entur.org>
 - Electricity prices: <https://www.hvakosterstrommen.no/strompris-api> (free, attribution shown in the app)
+- Spotify Web API: <https://developer.spotify.com/documentation/web-api>
 - MET Norway Locationforecast 2.0, Nowcast 2.0 and Sunrise 3.0: <https://api.met.no> (terms: identifying
   User-Agent, honour `Expires`)

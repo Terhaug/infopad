@@ -16,7 +16,7 @@ export function TabBar() {
           key={tab.href}
           href={tab.href}
           className={cn(
-            "rounded-lg px-4 py-2 text-lg",
+            "rounded-lg px-3 py-2 text-lg landscape:px-4",
             pathname === tab.href ? "bg-secondary text-secondary-foreground" : "text-muted-foreground",
           )}
         >

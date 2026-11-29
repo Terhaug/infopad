@@ -1,0 +1,18 @@
+import { randomBytes } from "node:crypto";
+import { NextResponse, type NextRequest } from "next/server";
+import { redirectUri, STATE_COOKIE, STATE_MAX_AGE } from "@/lib/spotify/oauth";
+import { authorizeUrl } from "@/lib/spotify/tokens";
+
+/** "Koble til Spotify": send the browser to Spotify's consent page with a one-time state. */
+export function GET(request: NextRequest) {
+  const state = randomBytes(24).toString("base64url");
+  const response = NextResponse.redirect(authorizeUrl(state, redirectUri(request.nextUrl.origin)));
+  response.cookies.set(STATE_COOKIE, state, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax", // the callback is a top-level redirect from Spotify
+    path: "/api/spotify/callback",
+    maxAge: STATE_MAX_AGE,
+  });
+  return response;
+}

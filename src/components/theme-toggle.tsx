@@ -63,7 +63,8 @@ export function ThemeToggle() {
       aria-label={next === "light" ? "Bytt til lyst tema" : "Bytt til mørkt tema"}
     >
       {next === "light" ? <Sun className="size-4" /> : <Moon className="size-4" />}
-      {next === "light" ? "Lys" : "Mørk"}
+      {/* Icon only in portrait, where the header is narrow (aria-label still names it). */}
+      <span className="portrait:hidden">{next === "light" ? "Lys" : "Mørk"}</span>
     </Button>
   );
 }

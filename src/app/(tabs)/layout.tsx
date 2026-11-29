@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { KioskWatcher } from "@/components/kiosk-watcher";
+import { MiniPlayer } from "@/components/music/mini-player";
 import { OfflineBanner } from "@/components/offline-banner";
 import { ReturnHome } from "@/components/return-home";
 import { SunTimes } from "@/components/sun-times";
@@ -23,7 +24,8 @@ export default function TabsLayout({ children }: LayoutProps<"/">) {
             <SunTimes />
           </Suspense>
         </Clock>
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <MiniPlayer />
           <TabBar />
           <ThemeToggle />
         </div>

@@ -128,4 +128,13 @@ export const DARK_HOURS = { start: 18, end: 8 } as const;
 export const TABS = [
   { href: "/", label: "Hjem" },
   { href: "/energi", label: "Energi" },
+  { href: "/musikk", label: "Musikk" },
 ] as const;
+
+/** Spotify (Musikk tab + mini player on Hjem). One household account. */
+export const SPOTIFY = {
+  /** Musikk tab: how often "now playing" is fetched while the tab is visible. */
+  pollSeconds: 5,
+  /** Mini player on Hjem: slower, and paused during the night pause. */
+  miniPollSeconds: 30,
+} as const;
