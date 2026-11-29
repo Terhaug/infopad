@@ -75,8 +75,26 @@ export const REFRESH = {
   departuresSeconds: 30,
   forecastSeconds: 20 * 60,
   nowcastSeconds: 5 * 60,
+  /** Sunrise/sunset. The date is part of the URL, so a new day always gets a new entry. */
+  sunSeconds: 12 * 60 * 60,
   /** No automatic refresh in this local-time window (hours, [start, end)). Saves Vercel invocations. */
   quietHours: { start: 0, end: 5 },
+} as const;
+
+/**
+ * A widget is dimmed with a hint when its data is older than this.
+ * Roughly 3x the refresh interval, with room for the stale-while-revalidate cache.
+ */
+export const STALE_AFTER_SECONDS = {
+  departures: 3 * 60,
+  weather: 3 * REFRESH.forecastSeconds,
+} as const;
+
+export const KIOSK = {
+  /** How often the browser asks whether a new version is deployed (reloads when it is). */
+  versionCheckSeconds: 5 * 60,
+  /** Safety reload once a night at this Oslo hour (inside the refresh pause). */
+  nightlyReloadHour: 4,
 } as const;
 
 /**

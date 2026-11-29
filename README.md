@@ -61,6 +61,42 @@ Set them in `.env.local` locally and in Vercel (Settings → Environment Variabl
   Weather only refetches when MET's `Expires` has passed (MET terms), otherwise the cached copy is
   already MET's latest data.
 
+## Robustness (runs unattended)
+
+- **Stale data**: a widget is dimmed and its footer says "kan være utdatert" when its data is older
+  than `STALE_AFTER_SECONDS` (departures 3 min, weather 60 min). During the night pause it says
+  "nattpause til 05:00" instead.
+- **Offline**: Next's experimental `useOffline` detects the browser's offline event and failed
+  refreshes. A banner "Ingen nettilgang" shows while the last data stays on screen; when the
+  connection is back the page refreshes immediately.
+- **New deploy**: the commit SHA is inlined at build time (`INFOPAD_BUILD_ID` in `next.config.ts`).
+  Every 5 minutes the browser compares it with `/api/version` and reloads when it differs.
+- **Nightly reload** at 04:00 (Oslo) to clear memory leaks. Both reloads only happen after the
+  server answered, so the tablet never ends up on the browser's offline error page.
+- **Error boundary per widget** (`catchError`): an unexpected render error shows a small error card
+  that retries every minute; the rest of the dashboard keeps working.
+- **Wake Lock API** keeps the screen on where supported (needs HTTPS, so not on plain `http://` LAN).
+
+## Wall tablet setup (Samsung Galaxy Tab A7 Lite)
+
+Uses **Fully Kiosk Browser** (free version, from Google Play).
+
+1. Android: Settings → Display → Screen timeout: longest; turn off battery optimisation for
+   Fully Kiosk (Settings → Apps → Fully Kiosk → Battery → Unrestricted). Keep the tablet on the charger;
+   consider Settings → Battery → "Protect battery" (charge limit 85 %) for 24/7 use.
+2. Fully Kiosk → Settings → Web Content: **Start URL** = `https://<app>.vercel.app/unlock?key=<DEVICE_SECRET>`
+   for the first start. After it has loaded once (the cookie lasts a year), change the Start URL to
+   `https://<app>.vercel.app/` so the secret isn't kept in the settings.
+3. Web Browsing: enable "Keep screen on"; Web Auto Reload: off (InfoPad reloads itself).
+4. Kiosk Mode (optional, locks the tablet to InfoPad): set a kiosk PIN.
+5. Screen at night: stays on in dark mode. Scheduled screen off / motion wake needs the Fully
+   Kiosk PLUS licence (one-time cost) — not used unless the owner decides otherwise.
+
+**Phones / other devices**: open the unlock link once, then "Add to Home Screen" (Chrome: menu →
+Install app; iPhone Safari: Share → Add to Home Screen). It opens without browser chrome.
+
+App icons: `node scripts/generate-app-icons.mjs` regenerates `public/icons/` from one SVG.
+
 ## Project layout
 
 ```
@@ -70,9 +106,11 @@ src/
   components/        widgets (departures, weather) and UI pieces
   config/infopad.ts  stops, places, refresh rates, tabs
   lib/entur/         Entur client + departure filtering (tested)
-  lib/met/           MET client + forecast/nowcast logic (tested)
+  lib/met/           MET client + forecast/nowcast/sunrise logic (tested)
+  lib/kiosk.ts       staleness, nightly reload and new-build checks (tested)
   proxy.ts           device-cookie protection
-scripts/            generate-weather-icons.py (Meteocons → static, palette-coloured icons)
+scripts/            generate-weather-icons.py (Meteocons → static, palette-coloured icons),
+                    generate-app-icons.mjs (PWA icons)
 tools/               Trello helpers for Claude Code (not part of the app)
 ```
 
@@ -87,5 +125,5 @@ tools/               Trello helpers for Claude Code (not part of the app)
 ## Data sources
 
 - Entur JourneyPlanner v3: <https://developer.entur.org>
-- MET Norway Locationforecast 2.0 and Nowcast 2.0: <https://api.met.no> (terms: identifying
+- MET Norway Locationforecast 2.0, Nowcast 2.0 and Sunrise 3.0: <https://api.met.no> (terms: identifying
   User-Agent, honour `Expires`)

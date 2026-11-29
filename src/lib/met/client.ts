@@ -4,6 +4,8 @@ import { cachedFetch } from "@/lib/cached-fetch";
 import { homeLocation, metUserAgent, roundCoord } from "@/lib/env";
 import type { RawForecast } from "./forecast";
 import type { RawNowcast } from "./nowcast";
+import type { RawSun } from "./sunrise";
+import { osloDateKey, osloOffset } from "@/lib/time";
 
 const BASE = "https://api.met.no/weatherapi";
 
@@ -64,4 +66,13 @@ export function getForecast(place: Location) {
 
 export function getNowcast(place: Location) {
   return metFetch<RawNowcast>(`/nowcast/2.0/complete?${coords(place)}`, REFRESH.nowcastSeconds, NOWCAST_TAG);
+}
+
+/** Sunrise/sunset for the Oslo calendar day of `now`. The date is in the URL, so each day is its own cache entry. */
+export function getSun(place: Location, now: Date) {
+  return metFetch<RawSun>(
+    `/sunrise/3.0/sun?${coords(place)}&date=${osloDateKey(now)}&offset=${encodeURIComponent(osloOffset(now))}`,
+    REFRESH.sunSeconds,
+    "sun-home",
+  );
 }

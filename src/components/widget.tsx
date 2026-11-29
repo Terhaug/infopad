@@ -1,31 +1,34 @@
 import type { ReactNode } from "react";
+import { Freshness } from "@/components/freshness";
 import { RefreshButton } from "@/components/refresh-button";
-import { formatClock } from "@/lib/time";
 
-/** Common frame for a dashboard widget: title on top, "Oppdatert HH:MM" + "Oppdater" button below the content. */
+/**
+ * Common frame for a dashboard widget: title on top, "Oppdatert HH:MM" + "Oppdater" button below
+ * the content. The content is dimmed when the data is older than `staleAfterSeconds`.
+ */
 export function WidgetShell({
   title,
   action,
   updatedAt,
+  staleAfterSeconds,
   children,
 }: {
   title: string;
   action: () => Promise<void>;
   updatedAt?: string;
+  staleAfterSeconds: number;
   children: ReactNode;
 }) {
   return (
     <section className="flex min-h-0 flex-col gap-3">
       <h2 className="pl-1 text-sm font-medium tracking-[0.18em] text-muted-foreground uppercase">{title}</h2>
-      {children}
-      <footer className="flex items-center justify-end gap-3">
-        {updatedAt && (
-          <span className="text-sm text-muted-foreground tabular-nums">
-            Oppdatert {formatClock(updatedAt)}
-          </span>
-        )}
-        <RefreshButton action={action} />
-      </footer>
+      <Freshness
+        updatedAt={updatedAt}
+        staleAfterSeconds={staleAfterSeconds}
+        actions={<RefreshButton action={action} />}
+      >
+        {children}
+      </Freshness>
     </section>
   );
 }

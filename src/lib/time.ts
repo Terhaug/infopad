@@ -74,3 +74,15 @@ export function isWithinHours(
   if (window.start < window.end) return hour >= window.start && hour < window.end;
   return hour >= window.start || hour < window.end;
 }
+
+const offsetFormat = new Intl.DateTimeFormat("en-US", {
+  timeZone: TIME_ZONE,
+  timeZoneName: "longOffset",
+});
+
+/** Oslo's UTC offset at the given moment: "+01:00" (winter) or "+02:00" (summer). */
+export function osloOffset(value: Date | string | number): string {
+  const name = offsetFormat.formatToParts(new Date(value)).find((p) => p.type === "timeZoneName")?.value;
+  const match = name?.match(/([+-]\d{2}:\d{2})$/);
+  return match ? match[1] : "+00:00";
+}

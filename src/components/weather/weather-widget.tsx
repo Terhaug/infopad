@@ -4,7 +4,7 @@ import { connection } from "next/server";
 import { refreshWeather } from "@/app/actions";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton, WidgetError, WidgetShell } from "@/components/widget";
-import { PLACES } from "@/config/infopad";
+import { PLACES, STALE_AFTER_SECONDS } from "@/config/infopad";
 import { formatMm, formatTemp, formatWind } from "@/lib/format";
 import { getForecast, getNowcast, homePlace, type Location } from "@/lib/met/client";
 import { currentWeather, dailyForecast, hourlyForecast, type RawForecast } from "@/lib/met/forecast";
@@ -14,7 +14,8 @@ import { capitalize, formatClock, formatWeekday, osloDateKey } from "@/lib/time"
 import { cn } from "@/lib/utils";
 import { WeatherIcon } from "./weather-icon";
 
-const TITLE = "Været";
+export const WEATHER_TITLE = "Været";
+const TITLE = WEATHER_TITLE;
 
 export async function WeatherWidget() {
   await connection(); // render per request; forecast is cached 20 min, nowcast 5 min
@@ -22,7 +23,7 @@ export async function WeatherWidget() {
   const home = homeSafe();
   if (!home) {
     return (
-      <WidgetShell title={TITLE} action={refreshWeather}>
+      <WidgetShell title={TITLE} staleAfterSeconds={STALE_AFTER_SECONDS.weather} action={refreshWeather}>
         <WidgetError message="HOME_LAT / HOME_LON mangler i miljøvariablene." />
       </WidgetShell>
     );
@@ -42,7 +43,7 @@ export async function WeatherWidget() {
 
   if (homeForecast.status === "rejected") {
     return (
-      <WidgetShell title={TITLE} action={refreshWeather}>
+      <WidgetShell title={TITLE} staleAfterSeconds={STALE_AFTER_SECONDS.weather} action={refreshWeather}>
         <WidgetError message="Kunne ikke hente værvarselet fra MET." />
       </WidgetShell>
     );
@@ -54,7 +55,12 @@ export async function WeatherWidget() {
   const tomorrow = osloDateKey(now.getTime() + 24 * 60 * 60 * 1000);
 
   return (
-    <WidgetShell title={TITLE} action={refreshWeather} updatedAt={homeForecast.value.fetchedAt}>
+    <WidgetShell
+      title={TITLE}
+      staleAfterSeconds={STALE_AFTER_SECONDS.weather}
+      action={refreshWeather}
+      updatedAt={homeForecast.value.fetchedAt}
+    >
       <div className="flex min-h-0 flex-col gap-3">
         <NowCard forecast={forecast} now={now} alert={alert} />
         <HourlyCard forecast={forecast} now={now} />
@@ -88,7 +94,7 @@ function homeSafe(): Location | null {
 
 export function WeatherSkeleton() {
   return (
-    <WidgetShell title={TITLE} action={refreshWeather}>
+    <WidgetShell title={TITLE} staleAfterSeconds={STALE_AFTER_SECONDS.weather} action={refreshWeather}>
       <div className="flex flex-1 flex-col gap-4">
         <Skeleton className="h-32" />
         <Skeleton className="h-28" />

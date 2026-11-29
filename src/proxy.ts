@@ -45,5 +45,7 @@ function notFound() {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  // Public: build assets, favicon, the PWA manifest and app icons (no personal data; browsers
+  // fetch manifests without cookies, so they must not 404).
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|icons/).*)"],
 };

@@ -4,13 +4,14 @@ import { refreshDepartures } from "@/app/actions";
 import { BusFront, TrainFront } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton, WidgetError, WidgetShell } from "@/components/widget";
-import { STOPS } from "@/config/infopad";
+import { STALE_AFTER_SECONDS, STOPS } from "@/config/infopad";
 import { getDepartures } from "@/lib/entur/client";
 import { isDelayed, type Departure, type StopDepartures } from "@/lib/entur/departures";
 import { formatClock } from "@/lib/time";
 import { cn } from "@/lib/utils";
 
-const TITLE = "Avganger mot Oslo";
+export const DEPARTURES_TITLE = "Avganger mot Oslo";
+const TITLE = DEPARTURES_TITLE;
 
 export async function DeparturesWidget() {
   await connection(); // render per request, data comes from the 30 s fetch cache
@@ -23,14 +24,23 @@ export async function DeparturesWidget() {
 
   if (!result) {
     return (
-      <WidgetShell title={TITLE} action={refreshDepartures}>
+      <WidgetShell
+        title={TITLE}
+        staleAfterSeconds={STALE_AFTER_SECONDS.departures}
+        action={refreshDepartures}
+      >
         <WidgetError message="Kunne ikke hente avganger fra Entur." />
       </WidgetShell>
     );
   }
 
   return (
-    <WidgetShell title={TITLE} action={refreshDepartures} updatedAt={result.fetchedAt}>
+    <WidgetShell
+      title={TITLE}
+      staleAfterSeconds={STALE_AFTER_SECONDS.departures}
+      action={refreshDepartures}
+      updatedAt={result.fetchedAt}
+    >
       <div className="grid min-h-0 auto-rows-min grid-cols-1 gap-4 sm:grid-cols-2">
         {result.stops.map((stop) => (
           <StopCard key={stop.stopId} stop={stop} />
@@ -42,7 +52,7 @@ export async function DeparturesWidget() {
 
 export function DeparturesSkeleton() {
   return (
-    <WidgetShell title={TITLE} action={refreshDepartures}>
+    <WidgetShell title={TITLE} staleAfterSeconds={STALE_AFTER_SECONDS.departures} action={refreshDepartures}>
       <div className="grid flex-1 auto-rows-min grid-cols-1 gap-4 sm:grid-cols-2">
         {STOPS.map((stop) => (
           <Skeleton key={stop.id} className="h-48" />

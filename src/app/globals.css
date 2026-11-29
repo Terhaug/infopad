@@ -53,6 +53,7 @@
   --color-cool: var(--cool);
   --color-rain: var(--rain);
   --color-alert: var(--alert);
+  --color-wx-sun: var(--wx-sun);
   --shadow-card: var(--card-shadow);
 }
 

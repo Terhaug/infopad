@@ -17,10 +17,19 @@ export const metadata: Metadata = {
   title: "InfoPad",
   description: "Avganger og vær hjemme",
   robots: { index: false, follow: false },
+  applicationName: "InfoPad",
+  appleWebApp: { capable: true, title: "InfoPad", statusBarStyle: "black-translucent" },
+  icons: { apple: "/icons/apple-touch-icon.png" },
 };
 
 export const viewport: Viewport = {
   colorScheme: "light dark",
+  // Browser/status bar colour follows the system scheme (the in-app theme is per device and
+  // switches by the clock, which a static meta tag can't follow).
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f3eee6" },
+    { media: "(prefers-color-scheme: dark)", color: "#1a1816" },
+  ],
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatClock, isWithinHours, osloDateKey } from "./time";
+import { formatClock, isWithinHours, osloDateKey, osloOffset } from "./time";
 
 describe("formatClock", () => {
   it("formats Oslo time as HH:MM (winter, UTC+1)", () => {
@@ -31,5 +31,12 @@ describe("isWithinHours", () => {
     expect(isWithinHours("2026-11-30T20:00:00Z", night)).toBe(true); // 21:00
     expect(isWithinHours("2026-11-30T06:00:00Z", night)).toBe(true); // 07:00
     expect(isWithinHours("2026-11-30T07:00:00Z", night)).toBe(false); // 08:00
+  });
+});
+
+describe("osloOffset", () => {
+  it("is +01:00 in winter and +02:00 in summer", () => {
+    expect(osloOffset("2026-11-30T12:00:00Z")).toBe("+01:00");
+    expect(osloOffset("2026-07-01T12:00:00Z")).toBe("+02:00");
   });
 });

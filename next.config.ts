@@ -2,6 +2,15 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
+  // Inlined into client and server at build time. Browsers compare theirs with /api/version
+  // and reload after a new deploy. "dev" locally (never reloads).
+  env: {
+    INFOPAD_BUILD_ID: process.env.VERCEL_GIT_COMMIT_SHA ?? "dev",
+  },
+  experimental: {
+    // Offline detection (useOffline) + retry of refreshes when the connection is back.
+    useOffline: true,
+  },
   partialPrefetching: true,
   turbopack: {
     rules: {
