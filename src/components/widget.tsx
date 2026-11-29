@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Freshness } from "@/components/freshness";
 import { RefreshButton } from "@/components/refresh-button";
+import { cn } from "@/lib/utils";
 
 /**
  * Common frame for a dashboard widget: title on top, "Oppdatert HH:MM" + "Oppdater" button below
@@ -11,20 +12,24 @@ export function WidgetShell({
   action,
   updatedAt,
   staleAfterSeconds,
+  fill = false,
   children,
 }: {
   title: string;
   action: () => Promise<void>;
   updatedAt?: string;
   staleAfterSeconds: number;
+  /** Let the content take all available height (a widget that has a tab to itself). */
+  fill?: boolean;
   children: ReactNode;
 }) {
   return (
-    <section className="flex min-h-0 flex-col gap-3">
+    <section className={cn("flex min-h-0 flex-col gap-3", fill && "h-full")}>
       <h2 className="pl-1 text-sm font-medium tracking-[0.18em] text-muted-foreground uppercase">{title}</h2>
       <Freshness
         updatedAt={updatedAt}
         staleAfterSeconds={staleAfterSeconds}
+        fill={fill}
         actions={<RefreshButton action={action} />}
       >
         {children}

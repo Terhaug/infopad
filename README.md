@@ -1,6 +1,8 @@
 # InfoPad
 
-A wall-mounted tablet dashboard for home: departures towards Oslo (Entur) and weather (MET Norway).
+A wall-mounted tablet dashboard for home. **Hjem** tab: departures towards Oslo (Entur) and weather
+(MET Norway). **Energi** tab: electricity spot price (NO1) vs. Norgespris, with today's and tomorrow's
+price curve.
 Norwegian UI, Scandinavian warm style (light by day, dark 18–08, toggle in the header), landscape first. Runs on free tiers only (Vercel Hobby, GitHub Free).
 
 Planning and decisions: Trello board "InfoPad" (cards marked `*C*` are written by Claude).
@@ -73,6 +75,7 @@ Set them in `.env.local` locally and in Vercel (Settings → Environment Variabl
   Every 5 minutes the browser compares it with `/api/version` and reloads when it differs.
 - **Nightly reload** at 04:00 (Oslo) to clear memory leaks. Both reloads only happen after the
   server answered, so the tablet never ends up on the browser's offline error page.
+- **Back to Hjem**: other tabs return to Hjem after 5 minutes without a touch (`KIOSK.returnHomeAfterSeconds`).
 - **Error boundary per widget** (`catchError`): an unexpected render error shows a small error card
   that retries every minute; the rest of the dashboard keeps working.
 - **Wake Lock API** keeps the screen on where supported (needs HTTPS, so not on plain `http://` LAN).
@@ -103,6 +106,16 @@ Install app; iPhone Safari: Share → Add to Home Screen). It opens without brow
 
 App icons: `node scripts/generate-app-icons.mjs` regenerates `public/icons/` from one SVG.
 
+## Electricity (Energi tab)
+
+- Spot prices per hour from hvakosterstrommen.no (free, no key), averaged to hours when the source
+  has 15-minute prices, shown **incl. 25 % VAT, without grid tariff**. Cached 1 h; tomorrow's prices
+  (published ~13:00) are checked every 15 min until they appear.
+- **Norgespris** is in `ELECTRICITY.norgespris` in `src/config/infopad.ts` (date-based, incl. VAT).
+  2026: 0.50 kr/kWh. **Add the 2027 price when it is final.**
+- "Billigste 3 timer": cheapest consecutive window from the current hour onwards (today + tomorrow),
+  e.g. for deciding when to charge the car at a spot-priced public charger.
+
 ## Project layout
 
 ```
@@ -113,6 +126,7 @@ src/
   config/infopad.ts  stops, places, refresh rates, tabs
   lib/entur/         Entur client + departure filtering (tested)
   lib/met/           MET client + forecast/nowcast/sunrise logic (tested)
+  lib/power/         electricity prices client + hourly/cheapest-window logic (tested)
   lib/kiosk.ts       staleness, nightly reload and new-build checks (tested)
   proxy.ts           device-cookie protection
 scripts/            generate-weather-icons.py (Meteocons → static, palette-coloured icons),
@@ -131,5 +145,6 @@ tools/               Trello helpers for Claude Code (not part of the app)
 ## Data sources
 
 - Entur JourneyPlanner v3: <https://developer.entur.org>
+- Electricity prices: <https://www.hvakosterstrommen.no/strompris-api> (free, attribution shown in the app)
 - MET Norway Locationforecast 2.0, Nowcast 2.0 and Sunrise 3.0: <https://api.met.no> (terms: identifying
   User-Agent, honour `Expires`)

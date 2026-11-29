@@ -18,3 +18,10 @@ export function formatWind(value: number | null): string {
   if (value === null) return "–";
   return `${Math.round(value)} m/s`;
 }
+
+const nok = new Intl.NumberFormat("nb-NO", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/** "2,13" (NOK, two decimals). */
+export function formatNok(value: number): string {
+  return nok.format(value);
+}

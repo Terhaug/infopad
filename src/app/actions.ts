@@ -2,6 +2,7 @@
 
 import { refresh, updateTag } from "next/cache";
 import { DEPARTURES_TAG } from "@/lib/entur/client";
+import { PRICES_TAG } from "@/lib/power/client";
 import {
   allPlaces,
   forecastTag,
@@ -40,5 +41,11 @@ export async function refreshWeather() {
       }
     }),
   );
+  refresh();
+}
+
+/** "Oppdater" on electricity prices (hvakosterstrommen.no has no usage limits we know of). */
+export async function refreshPower() {
+  updateTag(PRICES_TAG);
   refresh();
 }

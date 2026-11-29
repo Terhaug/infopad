@@ -22,11 +22,13 @@ const getServerSnapshot = () => null;
 export function Freshness({
   updatedAt,
   staleAfterSeconds,
+  fill = false,
   actions,
   children,
 }: {
   updatedAt?: string;
   staleAfterSeconds: number;
+  fill?: boolean;
   actions: ReactNode;
   children: ReactNode;
 }) {
@@ -39,6 +41,7 @@ export function Freshness({
       <div
         className={cn(
           "flex min-h-0 flex-col transition-opacity duration-700",
+          fill && "flex-1",
           stale && "opacity-45 grayscale-[30%]",
         )}
       >

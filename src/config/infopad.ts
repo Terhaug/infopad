@@ -77,6 +77,8 @@ export const REFRESH = {
   nowcastSeconds: 5 * 60,
   /** Sunrise/sunset. The date is part of the URL, so a new day always gets a new entry. */
   sunSeconds: 12 * 60 * 60,
+  /** Electricity prices (hvakosterstrommen.no). Tomorrow's prices are published ~13:00. */
+  pricesSeconds: 60 * 60,
   /** No automatic refresh in this local-time window (hours, [start, end)). Saves Vercel invocations. */
   quietHours: { start: 0, end: 5 },
 } as const;
@@ -88,6 +90,7 @@ export const REFRESH = {
 export const STALE_AFTER_SECONDS = {
   departures: 3 * 60,
   weather: 3 * REFRESH.forecastSeconds,
+  power: 3 * REFRESH.pricesSeconds,
 } as const;
 
 export const KIOSK = {
@@ -95,6 +98,24 @@ export const KIOSK = {
   versionCheckSeconds: 5 * 60,
   /** Safety reload once a night at this Oslo hour (inside the refresh pause). */
   nightlyReloadHour: 4,
+  /** Other tabs go back to Hjem after this long without a touch (the wall screen stays glanceable). */
+  returnHomeAfterSeconds: 5 * 60,
+} as const;
+
+/**
+ * Electricity ("Energi" tab). Prices are spot prices for the area, shown incl. VAT; grid tariff
+ * (nettleie) is not included. Decisions: Decisions log, round 9.
+ */
+export const ELECTRICITY = {
+  area: "NO1",
+  vatRate: 0.25,
+  /**
+   * Norgespris (fixed price, incl. VAT), newest last. 2026: 50 øre incl. VAT (40 øre excl.),
+   * regjeringen.no / NVE. Add the 2027 price when it is final (proposed: 45 øre excl. VAT).
+   */
+  norgespris: [{ from: "2025-10-01", nokPerKwh: 0.5 }],
+  /** Length of the "cheapest hours" window (e.g. for charging the car). */
+  cheapWindowHours: 3,
 } as const;
 
 /**
@@ -104,4 +125,7 @@ export const KIOSK = {
 export const DARK_HOURS = { start: 18, end: 8 } as const;
 
 /** Tabs. The tab bar is hidden while there is only one. */
-export const TABS = [{ href: "/", label: "Hjem" }] as const;
+export const TABS = [
+  { href: "/", label: "Hjem" },
+  { href: "/energi", label: "Energi" },
+] as const;

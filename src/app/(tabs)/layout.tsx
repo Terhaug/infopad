@@ -2,11 +2,12 @@ import { Suspense } from "react";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { KioskWatcher } from "@/components/kiosk-watcher";
 import { OfflineBanner } from "@/components/offline-banner";
+import { ReturnHome } from "@/components/return-home";
 import { SunTimes } from "@/components/sun-times";
 import { Clock } from "@/components/clock";
 import { TabBar } from "@/components/tab-bar";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { REFRESH } from "@/config/infopad";
+import { KIOSK, REFRESH } from "@/config/infopad";
 
 /**
  * Shared frame for all tabs: clock/date/sun times, tab bar (hidden with one tab), auto refresh,
@@ -34,6 +35,7 @@ export default function TabsLayout({ children }: LayoutProps<"/">) {
         quietEnd={REFRESH.quietHours.end}
       />
       <KioskWatcher />
+      <ReturnHome afterSeconds={KIOSK.returnHomeAfterSeconds} />
       <OfflineBanner />
     </div>
   );

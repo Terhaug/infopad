@@ -86,3 +86,10 @@ export function osloOffset(value: Date | string | number): string {
   const match = name?.match(/([+-]\d{2}:\d{2})$/);
   return match ? match[1] : "+00:00";
 }
+
+/** "14–15": the Oslo hour starting at `start` and the next one. */
+export function formatHourRange(start: Date | string | number, hours = 1): string {
+  const from = osloHour(start);
+  const to = osloHour(new Date(start).getTime() + hours * 60 * 60 * 1000);
+  return `${String(from).padStart(2, "0")}–${String(to).padStart(2, "0")}`;
+}
