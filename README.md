@@ -23,8 +23,8 @@ cp .env.example .env.local   # fill in the values, see comments in the file
 pnpm dev                     # http://localhost:3000
 ```
 
-Then open `http://localhost:3000/unlock?key=<DEVICE_SECRET>` once. That sets a device cookie
-(valid for 1 year). Without it every page returns 404.
+Then open `http://127.0.0.1:3000` (not `localhost`: Spotify and Google redirect URIs use
+127.0.0.1), sign in with an allowlisted Google account, and approve the device on **Enheter**.
 
 ## Commands
 
@@ -47,7 +47,6 @@ Set them in `.env.local` locally and in Vercel (Settings → Environment Variabl
 | --------------------------------------------- | ----------------------------- | ----------------------------------------------------------------------- |
 | `HOME_LAT`                                    | `59.8xxx`                     | Home latitude, max 4 decimals                                           |
 | `HOME_LON`                                    | `10.8xxx`                     | Home longitude                                                          |
-| `DEVICE_SECRET`                               | `openssl rand -hex 32`        | Unlock key. Rotating it logs out every device                           |
 | `MET_USER_AGENT`                              | `infopad/1.0 you@example.com` | Required by MET's terms of service                                      |
 | `ENTUR_CLIENT_NAME`                           | `privat-infopad`              | Optional, `<company>-<application>`                                     |
 | `SPOTIFY_CLIENT_ID` / `SPOTIFY_CLIENT_SECRET` | from the Spotify app          | Secret: mark Sensitive in Vercel                                        |
@@ -56,8 +55,11 @@ Set them in `.env.local` locally and in Vercel (Settings → Environment Variabl
 
 ## How it works
 
-- **Protection** (`src/proxy.ts`): every request needs the `infopad_device` cookie (an HMAC of
-  `DEVICE_SECRET`), otherwise 404. `/unlock?key=…` sets it.
+- **Access** (`src/proxy.ts`): every request needs an **approved device** (its own random key in an
+  httpOnly cookie, approved by a signed-in user on **Enheter**; only a SHA-256 hash is stored, and it
+  can be revoked) or a **signed-in user** (Google via Better Auth, email in `ALLOWED_EMAILS`).
+  Otherwise pages redirect to `/logg-inn` and API routes return 401. Fails closed if the check errors.
+  Connecting/disconnecting Spotify and approving/revoking devices always need a signed-in user.
 - **Rendering**: the page shell is static. Each widget is an async Server Component that calls
   `connection()` inside its own `<Suspense>`, so it renders per request and reads from the
   Next.js fetch cache, which persists across serverless instances on Vercel.
@@ -94,9 +96,10 @@ stays an ordinary tablet: Home / swipe up leaves InfoPad, the Fully Kiosk icon b
    screen on itself while it is in front). Turn off battery optimisation for Fully Kiosk
    (Settings → Apps → Fully Kiosk → Battery → Unrestricted). Keep the tablet on the charger;
    consider Settings → Battery → "Protect battery" (charge limit 85 %) for 24/7 use.
-2. Fully Kiosk → Settings → Web Content: **Start URL** = `https://<app>.vercel.app/unlock?key=<DEVICE_SECRET>`
-   for the first start. After it has loaded once (the cookie lasts a year), change the Start URL to
-   `https://<app>.vercel.app/` so the secret isn't kept in the settings.
+2. Fully Kiosk → Settings → Web Content: **Start URL** = `https://<app>.vercel.app/`. On the tablet,
+   sign in with Google once, open **Enheter** (shield icon), name the device (e.g. "Nettbrett gang")
+   and tap **Godkjenn denne enheten**. Then **Logg ut**: the tablet keeps working with its device key
+   (one year, or until you revoke it on Enheter from any signed-in device).
 3. Web Browsing: enable "Keep screen on"; Web Auto Reload: off (InfoPad reloads itself).
    Device Management: "Launch on boot" so InfoPad comes back after a reboot or power cut.
 4. Locking the tablet to InfoPad (optional, only if people end up in other apps by accident):
@@ -106,7 +109,7 @@ stays an ordinary tablet: Home / swipe up leaves InfoPad, the Fully Kiosk icon b
      owner's approval). PLUS also adds scheduled screen off and "return to start page when idle".
 5. Screen at night: stays on in dark mode while InfoPad is in front.
 
-**Phones / other devices**: open the unlock link once, then "Add to Home Screen" (Chrome: menu →
+**Phones / other devices**: sign in with Google, approve the device on Enheter, then "Add to Home Screen" (Chrome: menu →
 Install app; iPhone Safari: Share → Add to Home Screen). It opens without browser chrome.
 
 App icons: `node scripts/generate-app-icons.mjs` regenerates `public/icons/` from one SVG.
@@ -121,6 +124,22 @@ App icons: `node scripts/generate-app-icons.mjs` regenerates `public/icons/` fro
 - "Billigste 3 timer": cheapest consecutive window from the current hour onwards (today + tomorrow),
   e.g. for deciding when to charge the car at a spot-priced public charger.
 
+## Sign-in and devices
+
+- **Google sign-in** via [Better Auth](https://www.better-auth.com) (`src/lib/access/auth.ts`), sessions
+  in Neon. Only emails in `ALLOWED_EMAILS` get an account or a session (checked in Better Auth hooks and
+  again on every request). Google's OAuth tokens are encrypted at rest. No passwords.
+- **Setup (Google Cloud Console, free):** OAuth consent screen _External_, publishing status **Testing**
+  with your Google accounts as **test users** (Google then refuses everyone else too). OAuth client
+  _Web application_ with redirect URIs `https://<your-vercel-domain>/api/auth/callback/google` and
+  `http://127.0.0.1:3000/api/auth/callback/google`. Set the env vars above.
+- **Devices** (`src/lib/access/devices.ts`): a signed-in user approves "this device" on **Enheter**.
+  The device gets a random 32-byte key (cookie, one year); the database only stores its hash.
+  Revoking takes effect within a minute. Last seen is recorded at most once an hour.
+- **Secret scanning:** CI job `secrets` runs gitleaks over the full git history on every push/PR.
+- **Headers:** Content-Security-Policy (no nonces, see `next.config.ts`), Permissions-Policy,
+  no-referrer, nosniff, frame denial.
+
 ## Kontroller tab (Spotify + mocked lights/heating)
 
 - Normal view: Musikk, Lys and Varme side by side. Tapping the player expands it (playlists, search,
@@ -128,11 +147,11 @@ App icons: `node scripts/generate-app-icons.mjs` regenerates `public/icons/` fro
   `/kontroller?vis=musikk` opens the player directly (used by the mini player and after connecting).
 - **Lys and Varme are mock data** (`src/lib/controls/mock.ts`), marked with a dashed outline and a
   "Mockdata" banner. Changes only live in the browser. Home Assistant replaces them (Milestone 6).
-- One household Spotify Premium account. InfoPad is still protected only by the unlock link
-  (Clerk login comes before the wall tablet; see Trello).
+- One household Spotify Premium account. Approved devices can play/control music; connecting or
+  disconnecting the account needs a signed-in user.
 - **Setup:** create an app at developer.spotify.com (Web API, Development mode) with the redirect URIs
   `https://<your-vercel-domain>/api/spotify/callback` and `http://127.0.0.1:3000/api/spotify/callback`
-  (Spotify rejects `localhost`, so open the dev server at `http://127.0.0.1:3000` and unlock there).
+  (Spotify rejects `localhost`, so open the dev server at `http://127.0.0.1:3000` and sign in there).
   Create a Neon database via Vercel → Storage, set the env vars above, then run the migration:
   `pnpm db:migrate`. Open Kontroller → "Koble til Spotify".
 - **Flow:** `/api/spotify/login` → Spotify consent (Authorization Code flow, `state` cookie against
@@ -157,6 +176,7 @@ src/
   lib/met/           MET client + forecast/nowcast/sunrise logic (tested)
   lib/power/         electricity prices client + hourly/cheapest-window logic (tested)
   components/controls/ Kontroller tab: board (expand/shrink), mocked lights + heating
+  lib/access/        sign-in (Better Auth), allowlist, device keys, safe redirects (tested)
   lib/spotify/       Spotify OAuth, token storage/refresh, Web API wrapper, mapping (tested)
   lib/crypto.ts      AES-256-GCM for tokens at rest (tested)
   db/                Drizzle schema + Neon client; migrations in drizzle/

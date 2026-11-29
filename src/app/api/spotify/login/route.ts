@@ -1,15 +1,20 @@
 import { randomBytes } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
+import { getUser } from "@/lib/access/auth";
 import { redirectUri, requestOrigin, STATE_COOKIE, STATE_MAX_AGE } from "@/lib/spotify/oauth";
 import { authorizeUrl } from "@/lib/spotify/tokens";
 
 /** "Koble til Spotify": send the browser to Spotify's consent page with a one-time state. */
-export function GET(request: NextRequest) {
+export async function GET(request: NextRequest) {
   // Spotify rejects "localhost" redirect URIs (only 127.0.0.1 is allowed for local development),
   // and cookies are per host, so explain it instead of sending the user to a Spotify error page.
   const origin = requestOrigin(request.headers, request.nextUrl);
   if (new URL(origin).hostname === "localhost") {
     return NextResponse.redirect(new URL("/kontroller?spotify=localhost", origin));
+  }
+  // Connecting an account needs a signed-in user; an approved device alone may only play music.
+  if (!(await getUser(request.headers))) {
+    return NextResponse.redirect(new URL("/logg-inn?neste=%2Fkontroller%3Fvis%3Dmusikk", origin));
   }
   const state = randomBytes(24).toString("base64url");
   const response = NextResponse.redirect(authorizeUrl(state, redirectUri(origin)));

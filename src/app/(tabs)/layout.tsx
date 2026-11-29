@@ -8,6 +8,7 @@ import { SunTimes } from "@/components/sun-times";
 import { Clock } from "@/components/clock";
 import { TabBar } from "@/components/tab-bar";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { DevicesLink } from "@/components/access/devices-link";
 import { KIOSK, REFRESH } from "@/config/infopad";
 
 /**
@@ -28,6 +29,7 @@ export default function TabsLayout({ children }: LayoutProps<"/">) {
           <MiniPlayer />
           <TabBar />
           <ThemeToggle />
+          <DevicesLink />
         </div>
       </header>
       <main className="min-h-0 flex-1">{children}</main>

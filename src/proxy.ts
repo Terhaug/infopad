@@ -1,51 +1,40 @@
 import { NextResponse, type NextRequest } from "next/server";
-import {
-  DEVICE_COOKIE,
-  DEVICE_COOKIE_MAX_AGE,
-  deviceToken,
-  isValidDeviceCookie,
-  isValidUnlockKey,
-} from "@/lib/auth";
+import { getUser } from "@/lib/access/auth";
+import { DEVICE_COOKIE } from "@/lib/access/device-token";
+import { verifyDeviceToken } from "@/lib/access/devices";
 
 /**
- * Device protection: every request needs the device cookie, otherwise 404.
- * A device gets the cookie by opening /unlock?key=<DEVICE_SECRET> once.
- * Fails closed: without DEVICE_SECRET configured, everything is 404.
+ * Access control for every request (except static assets, see `config.matcher`):
+ * - an approved device (device cookie, approved by a signed-in user on /enheter), or
+ * - a signed-in user (Google via Better Auth) whose email is in ALLOWED_EMAILS.
+ * Otherwise pages redirect to /logg-inn and API routes answer 401.
+ * Public: the sign-in page and Better Auth's own endpoints (needed to sign in).
  */
-export function proxy(request: NextRequest) {
-  const secret = process.env.DEVICE_SECRET?.trim();
-  if (!secret) return notFound();
+const PUBLIC = [/^\/logg-inn$/, /^\/api\/auth\//];
 
-  const { pathname, searchParams } = request.nextUrl;
+export async function proxy(request: NextRequest) {
+  const { pathname, search } = request.nextUrl;
+  if (PUBLIC.some((re) => re.test(pathname))) return NextResponse.next();
 
-  if (pathname === "/unlock") {
-    if (!isValidUnlockKey(searchParams.get("key"), secret)) return notFound();
-    const response = NextResponse.redirect(new URL("/", request.url));
-    response.cookies.set(DEVICE_COOKIE, deviceToken(secret), {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      path: "/",
-      maxAge: DEVICE_COOKIE_MAX_AGE,
-    });
-    return response;
+  try {
+    if (await verifyDeviceToken(request.cookies.get(DEVICE_COOKIE)?.value)) return NextResponse.next();
+    if (await getUser(request.headers)) return NextResponse.next();
+  } catch (error) {
+    // Fail closed (e.g. database unreachable): no access rather than open access.
+    console.error("Access check failed", error instanceof Error ? error.message : "unknown error");
   }
 
-  if (!isValidDeviceCookie(request.cookies.get(DEVICE_COOKIE)?.value, secret)) {
-    return notFound();
+  if (pathname.startsWith("/api/")) {
+    return new NextResponse("Unauthorized", { status: 401, headers: { "content-type": "text/plain" } });
   }
-  return NextResponse.next();
-}
-
-function notFound() {
-  return new NextResponse("Not Found", {
-    status: 404,
-    headers: { "content-type": "text/plain; charset=utf-8", "x-robots-tag": "noindex" },
-  });
+  const login = new URL("/logg-inn", request.url);
+  // Old unlock links carried a secret in the query: never copy that into the login URL.
+  if (pathname !== "/" && pathname !== "/unlock") login.searchParams.set("neste", pathname + search);
+  return NextResponse.redirect(login);
 }
 
 export const config = {
   // Public: build assets, favicon, the PWA manifest and app icons (no personal data; browsers
-  // fetch manifests without cookies, so they must not 404).
+  // fetch manifests without cookies, so they must not be blocked).
   matcher: ["/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|icons/).*)"],
 };

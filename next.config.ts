@@ -56,7 +56,7 @@ const nextConfig: NextConfig = {
       {
         source: "/:path*",
         headers: [
-          // The unlock URL carries the device secret: never leak it via Referer.
+          // Never leak URLs (e.g. OAuth callbacks with codes) to other sites via Referer.
           { key: "Referrer-Policy", value: "no-referrer" },
           { key: "X-Robots-Tag", value: "noindex, nofollow" },
           { key: "X-Content-Type-Options", value: "nosniff" },

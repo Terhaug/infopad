@@ -1,6 +1,7 @@
 import { unstable_rethrow } from "next/navigation";
 import { NextResponse, type NextRequest } from "next/server";
 import { redirectUri, requestOrigin, STATE_COOKIE, stateMatches } from "@/lib/spotify/oauth";
+import { getUser } from "@/lib/access/auth";
 import { connect } from "@/lib/spotify/tokens";
 
 /** Spotify redirects here after consent. Verifies `state`, stores the tokens (encrypted), opens the music player on Kontroller. */
@@ -14,6 +15,7 @@ export async function GET(request: NextRequest) {
   };
 
   if (!stateMatches(searchParams.get("state"), request.cookies.get(STATE_COOKIE)?.value)) return back("feil");
+  if (!(await getUser(request.headers))) return back("feil");
   if (searchParams.get("error")) return back("avbrutt"); // e.g. access_denied
   const code = searchParams.get("code");
   if (!code) return back("feil");

@@ -1,12 +1,14 @@
 "use server";
 
+import { headers } from "next/headers";
+import { getUser } from "@/lib/access/auth";
 import * as spotify from "@/lib/spotify/api";
 import { playerErrorMessage, type PlaylistItem, type SearchResult } from "@/lib/spotify/map";
 import { disconnect, SpotifyNotConnected } from "@/lib/spotify/tokens";
 
 /**
- * Spotify controls as Server Actions (POST, origin-checked by Next). The device cookie (proxy.ts)
- * already guards every request. Each returns a short Norwegian error instead of throwing.
+ * Spotify controls as Server Actions (POST, origin-checked by Next). proxy.ts already requires an
+ * approved device or a signed-in user; disconnecting additionally requires a signed-in user. Each returns a short Norwegian error instead of throwing.
  */
 export type ActionResult<T = null> = { ok: true; data: T } | { ok: false; message: string };
 
@@ -79,6 +81,7 @@ export async function artistDetails(
   return run(() => spotify.artistDetails(id, name));
 }
 
-export async function disconnectSpotify() {
+export async function disconnectSpotify(): Promise<ActionResult> {
+  if (!(await getUser(await headers()))) return { ok: false, message: "Logg inn for å koble fra Spotify." };
   return run(() => disconnect().then(ok));
 }
