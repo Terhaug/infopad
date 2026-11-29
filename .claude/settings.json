@@ -18,7 +18,8 @@
       "mcp__trello__create_checklist",
       "mcp__trello__add_checklist_item",
       "mcp__trello__update_checklist_item",
-      "mcp__trello__add_list_to_board"
+      "mcp__trello__add_list_to_board",
+      "mcp__trello__move_card"
     ],
     "deny": [
       "mcp__trello__list_boards",
@@ -30,7 +31,6 @@
       "mcp__trello__get_my_cards",
       "mcp__trello__archive_card",
       "mcp__trello__archive_list",
-      "mcp__trello__move_card",
       "mcp__trello__copy_card",
       "mcp__trello__copy_checklist",
       "mcp__trello__update_list",

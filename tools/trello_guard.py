@@ -4,15 +4,17 @@
 Fails closed: any tool not explicitly allowed below is blocked, and any
 Trello lookup error blocks the call.
 
-Rules:
+Rules (owner grants 2026-11-28 and 2026-11-29):
   * Only the InfoPad board (TRELLO_BOARD_ID, default VWm9lvRu).
   * Tools that take a boardId must pass it explicitly and it must be InfoPad.
   * Cards/lists referenced must belong to InfoPad.
-  * New cards/lists must have "*C*" in the name.
-  * Writes to existing cards only on cards whose name contains "*C*",
-    except OWNER_EDITABLE: the owner allowed description edits on these cards
-    (2026-11-28). Their name, list, position etc. still cannot change.
-  * Nothing is archived, deleted, moved or copied.
+  * Read any card. Edit any card (name, description, checklists, comments), the owner's too.
+  * New cards/lists must have "*C*" in the name; a *C* card keeps *C* when renamed.
+    New cards are never created in Done.
+  * Move cards only between the workflow lists WORKFLOW (Backlog, Todo, In Progress,
+    Ready for testing): both the card's current list and the target must be one of them.
+    Done is the owner's: Claude never moves cards into or out of it.
+  * Nothing is archived, deleted or copied.
 """
 import json
 import os
@@ -24,23 +26,20 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 MARK = "*C*"
-# Owner's cards Claude may edit (description only), granted by the owner 2026-11-28:
-OWNER_EDITABLE = {
-    "6b0aa1c2a61bd0cdbe5de033",  # Information / Idea
-    "6b0aa1b1029781dcd2850620",  # Information / Technology
-    "6b0aa2c9869f6c441a1fc98b",  # Information / Possible implementations
-}
+# Lists Claude may move cards between (by name, case-insensitive). Granted 2026-11-29.
+WORKFLOW = {"backlog", "todo", "in progress", "ready for testing"}
+DONE = "done"
 
 BOARD_READ = {"get_active_board_info", "get_lists", "get_recent_activity",
               "get_board_labels", "get_board_members", "get_board_custom_fields"}
 CARD_READ = {"get_card", "get_card_comments", "get_card_history", "get_checklist_items",
              "get_checklist_by_name", "find_checklist_items_by_description",
              "get_acceptance_criteria"}
-CARD_WRITE = {"update_card_details", "add_comment", "create_checklist",
+CARD_WRITE = {"move_card", "update_card_details", "add_comment", "create_checklist",
               "add_checklist_item", "update_checklist_item"}
 # tools whose schema has a boardId param; we require it so a stale
 # ~/.trello-mcp/config.json can never redirect calls to another board
-TAKES_BOARD = {"get_lists", "get_recent_activity", "get_board_labels", "get_board_members",
+TAKES_BOARD = {"move_card", "get_lists", "get_recent_activity", "get_board_labels", "get_board_members",
                "get_board_custom_fields", "get_cards_by_list_id", "add_card_to_list",
                "add_list_to_board"}
 
@@ -90,35 +89,45 @@ def main():
     known = BOARD_READ | CARD_READ | CARD_WRITE | {"get_cards_by_list_id", "add_card_to_list",
                                                    "add_list_to_board"}
     if tool not in known:
-        block(f"tool '{tool}' is not allowed (only InfoPad read + *C* writes)")
+        block(f"tool '{tool}' is not allowed on the InfoPad board")
 
     if tool in TAKES_BOARD and not args.get("boardId"):
         block(f"pass boardId explicitly (boardId=\"{env()[2]}\")")
     if args.get("boardId") and args["boardId"] not in allowed:
         block(f"boardId {args['boardId']} is not the InfoPad board")
 
+    if "listId" in args and tool not in {"move_card", "add_card_to_list", "get_cards_by_list_id"}:
+        block(f"{tool} may not take listId (moves only via move_card)")
+    target_list = None
     if "listId" in args:
-        lst = get(f"/lists/{args['listId']}", fields="idBoard")
-        if lst["idBoard"] != full_id:
+        target_list = get(f"/lists/{args['listId']}", fields="name,idBoard")
+        if target_list["idBoard"] != full_id:
             block("list is not on the InfoPad board")
 
+    card = None
     if "cardId" in args:
-        card = get(f"/cards/{args['cardId']}", fields="id,name,idBoard")
+        card = get(f"/cards/{args['cardId']}", fields="id,name,idBoard,idList")
         if card["idBoard"] != full_id:
             block("card is not on the InfoPad board")
-        if card["id"] in OWNER_EDITABLE and tool == "update_card_details":
-            extra = set(args) - {"cardId", "description"}
-            if extra:
-                block(f"owner's card '{card['name']}': only description may change, not {sorted(extra)}")
-        elif tool in CARD_WRITE and MARK not in card["name"]:
-            block(f"'{card['name']}' is the owner's card; only {MARK} cards may be changed")
     elif tool in CARD_READ | CARD_WRITE:
         block("cardId required")
 
+    if tool == "move_card":
+        if not target_list:
+            block("move_card needs listId")
+        current = get(f"/lists/{card['idList']}", fields="name")["name"]
+        target = target_list["name"]
+        for name in (current, target):
+            if name.strip().lower() not in WORKFLOW:
+                block(f"cards may only move between {sorted(WORKFLOW)}; "
+                      f"'{card['name']}' is in '{current}', target '{target}' (Done is the owner's)")
+
+    if tool == "add_card_to_list" and target_list and target_list["name"].strip().lower() == DONE:
+        block("new cards are not created in Done")
     if tool in {"add_card_to_list", "add_list_to_board"} and MARK not in args.get("name", ""):
         block(f"name must contain {MARK}")
-    if tool == "update_card_details" and "name" in args and MARK not in args["name"]:
-        block(f"new name must keep {MARK}")
+    if tool == "update_card_details" and "name" in args and MARK in card["name"] and MARK not in args["name"]:
+        block(f"a {MARK} card must keep {MARK} in its name")
 
     sys.exit(0)
 

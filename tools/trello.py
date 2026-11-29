@@ -5,8 +5,11 @@ Safety rules (enforced in code, not just by convention):
   * Every request is scoped to ONE board (TRELLO_BOARD_ID, default VWm9lvRu).
     Any card/list that does not belong to that board is refused.
   * Claude may only CREATE cards/lists whose title contains "*C*"
-    (the prefix is added automatically if missing).
-  * Claude may only UPDATE cards whose title already contains "*C*".
+    (the prefix is added automatically if missing). Never in Done.
+  * Claude may UPDATE and COMMENT on any card on the board (owner grant 2026-11-29);
+    a *C* card keeps *C* in its name.
+  * Claude may MOVE cards only between Backlog, Todo, In Progress and Ready for testing.
+    Done belongs to the owner.
   * Nothing is ever deleted or archived.
 
 Credentials are read from .env in the project root (see .env.example):
@@ -18,7 +21,8 @@ Usage:
   python3 tools/trello.py card <cardId>         # one card in full
   python3 tools/trello.py create "<List name>" "<Title>" [--desc-file f.md | --desc "text"]
   python3 tools/trello.py update <cardId> [--name "..."] [--desc-file f.md | --desc "text"]
-  python3 tools/trello.py comment <cardId> "text"   # only on *C* cards
+  python3 tools/trello.py comment <cardId> "text"
+  python3 tools/trello.py move <cardId> "<List name>"   # workflow lists only
   python3 tools/trello.py create-list "<Name>"
 """
 import json
@@ -31,6 +35,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 MARK = "*C*"
+WORKFLOW = {"backlog", "todo", "in progress", "ready for testing"}
 API = "https://api.trello.com/1"
 
 
@@ -78,12 +83,10 @@ def board_id():
     return _board_id
 
 
-def guard_card(card_id, require_mark):
-    card = req("GET", f"/cards/{card_id}", {"fields": "name,idBoard"})
+def guard_card(card_id):
+    card = req("GET", f"/cards/{card_id}", {"fields": "name,idBoard,idList"})
     if card["idBoard"] != board_id():
         sys.exit(f"REFUSED: card {card_id} is not on board {BOARD}.")
-    if require_mark and MARK not in card["name"]:
-        sys.exit(f"REFUSED: card '{card['name']}' is not a {MARK} card; Claude may not modify it.")
     return card
 
 
@@ -91,8 +94,12 @@ def marked(title):
     return title if MARK in title else f"{MARK} {title}"
 
 
+def board_lists():
+    return req("GET", f"/boards/{board_id()}/lists", {"fields": "name"})
+
+
 def find_list(name):
-    lists = req("GET", f"/boards/{board_id()}/lists", {"fields": "name"})
+    lists = board_lists()
     for l in lists:
         if l["name"].strip().lower() == name.strip().lower():
             return l["id"]
@@ -159,12 +166,14 @@ def main():
     elif cmd == "dump":
         cmd_board(True)
     elif cmd == "card":
-        guard_card(a[1], require_mark=False)
+        guard_card(a[1])
         c = req("GET", f"/cards/{a[1]}", {"fields": "name,desc,labels"})
         cls = req("GET", f"/cards/{a[1]}/checklists")
         cms = req("GET", f"/cards/{a[1]}/actions", {"filter": "commentCard"})
         print_card(c, cls, cms)
     elif cmd == "create":
+        if a[1].strip().lower() == "done":
+            sys.exit("REFUSED: new cards are not created in Done.")
         lid = find_list(a[1])
         params = {"idList": lid, "name": marked(a[2]), "pos": "bottom"}
         d = desc_from(a)
@@ -173,19 +182,29 @@ def main():
         c = req("POST", "/cards", params)
         print(f"Created {c['name']} [{c['id']}] {c['shortUrl']}")
     elif cmd == "update":
-        guard_card(a[1], require_mark=True)
+        card = guard_card(a[1])
         params = {}
         if opt(a, "--name"):
-            params["name"] = marked(opt(a, "--name"))
+            name = opt(a, "--name")
+            params["name"] = marked(name) if MARK in card["name"] else name
         d = desc_from(a)
         if d is not None:
             params["desc"] = d
         c = req("PUT", f"/cards/{a[1]}", params)
         print(f"Updated {c['name']} [{c['id']}]")
     elif cmd == "comment":
-        guard_card(a[1], require_mark=True)
+        guard_card(a[1])
         req("POST", f"/cards/{a[1]}/actions/comments", {"text": a[2]})
         print("Comment added")
+    elif cmd == "move":
+        card = guard_card(a[1])
+        names = {l["id"]: l["name"] for l in board_lists()}
+        current, target = names.get(card["idList"], "?"), a[2]
+        for n in (current, target):
+            if n.strip().lower() not in WORKFLOW:
+                sys.exit(f"REFUSED: moves only between {sorted(WORKFLOW)} ('{current}' -> '{target}').")
+        req("PUT", f"/cards/{a[1]}", {"idList": find_list(target), "pos": "bottom"})
+        print(f"Moved '{card['name']}': {current} -> {target}")
     elif cmd == "create-list":
         l = req("POST", "/lists", {"idBoard": board_id(), "name": marked(a[1]), "pos": "bottom"})
         print(f"Created list {l['name']} [{l['id']}]")

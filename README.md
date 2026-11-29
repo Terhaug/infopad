@@ -79,18 +79,24 @@ Set them in `.env.local` locally and in Vercel (Settings → Environment Variabl
 
 ## Wall tablet setup (Samsung Galaxy Tab A7 Lite)
 
-Uses **Fully Kiosk Browser** (free version, from Google Play).
+Uses **Fully Kiosk Browser** (free version, from Google Play) as a full-screen browser. The tablet
+stays an ordinary tablet: Home / swipe up leaves InfoPad, the Fully Kiosk icon brings it back.
 
-1. Android: Settings → Display → Screen timeout: longest; turn off battery optimisation for
-   Fully Kiosk (Settings → Apps → Fully Kiosk → Battery → Unrestricted). Keep the tablet on the charger;
+1. Android: Settings → Display → Screen timeout as you like for other apps (InfoPad keeps the
+   screen on itself while it is in front). Turn off battery optimisation for Fully Kiosk
+   (Settings → Apps → Fully Kiosk → Battery → Unrestricted). Keep the tablet on the charger;
    consider Settings → Battery → "Protect battery" (charge limit 85 %) for 24/7 use.
 2. Fully Kiosk → Settings → Web Content: **Start URL** = `https://<app>.vercel.app/unlock?key=<DEVICE_SECRET>`
    for the first start. After it has loaded once (the cookie lasts a year), change the Start URL to
    `https://<app>.vercel.app/` so the secret isn't kept in the settings.
 3. Web Browsing: enable "Keep screen on"; Web Auto Reload: off (InfoPad reloads itself).
-4. Kiosk Mode (optional, locks the tablet to InfoPad): set a kiosk PIN.
-5. Screen at night: stays on in dark mode. Scheduled screen off / motion wake needs the Fully
-   Kiosk PLUS licence (one-time cost) — not used unless the owner decides otherwise.
+   Device Management: "Launch on boot" so InfoPad comes back after a reboot or power cut.
+4. Locking the tablet to InfoPad (optional, only if people end up in other apps by accident):
+   - free: Android **app pinning** (Settings → Security → Pin windows; unpin with Back + Recents,
+     or swipe up and hold with gesture navigation),
+   - or Fully Kiosk's **Kiosk Mode** with an exit PIN — a PLUS feature (one-time licence, needs the
+     owner's approval). PLUS also adds scheduled screen off and "return to start page when idle".
+5. Screen at night: stays on in dark mode while InfoPad is in front.
 
 **Phones / other devices**: open the unlock link once, then "Add to Home Screen" (Chrome: menu →
 Install app; iPhone Safari: Share → Add to Home Screen). It opens without browser chrome.
