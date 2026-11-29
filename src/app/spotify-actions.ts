@@ -1,14 +1,14 @@
 "use server";
 
 import { headers } from "next/headers";
-import { getUser } from "@/lib/access/auth";
+import { getAdmin } from "@/lib/access/auth";
 import * as spotify from "@/lib/spotify/api";
 import { playerErrorMessage, type PlaylistItem, type SearchResult } from "@/lib/spotify/map";
 import { disconnect, SpotifyNotConnected } from "@/lib/spotify/tokens";
 
 /**
  * Spotify controls as Server Actions (POST, origin-checked by Next). proxy.ts already requires an
- * approved device or a signed-in user; disconnecting additionally requires a signed-in user. Each returns a short Norwegian error instead of throwing.
+ * approved device or a signed-in user; disconnecting additionally requires an admin. Each returns a short Norwegian error instead of throwing.
  */
 export type ActionResult<T = null> = { ok: true; data: T } | { ok: false; message: string };
 
@@ -82,6 +82,7 @@ export async function artistDetails(
 }
 
 export async function disconnectSpotify(): Promise<ActionResult> {
-  if (!(await getUser(await headers()))) return { ok: false, message: "Logg inn for å koble fra Spotify." };
+  if (!(await getAdmin(await headers())))
+    return { ok: false, message: "Bare administrator kan koble fra Spotify." };
   return run(() => disconnect().then(ok));
 }

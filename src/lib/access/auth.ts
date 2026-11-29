@@ -5,7 +5,7 @@ import { nextCookies } from "better-auth/next-js";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
-import { isAllowedEmail, parseAllowlist } from "./allowlist";
+import { accessLists, isAllowedEmail } from "./allowlist";
 
 function required(name: string): string {
   const value = process.env[name]?.trim();
@@ -13,7 +13,10 @@ function required(name: string): string {
   return value;
 }
 
-export const allowlist = () => parseAllowlist(process.env.ALLOWED_EMAILS);
+/** Read per call, so a changed env var applies on the next deploy without code changes. */
+const lists = () =>
+  accessLists({ ALLOWED_EMAILS: process.env.ALLOWED_EMAILS, ADMIN_EMAILS: process.env.ADMIN_EMAILS });
+export const allowlist = () => lists().allowed;
 
 /**
  * Where InfoPad runs. Must match the Google OAuth redirect URIs exactly.
@@ -89,12 +92,23 @@ export function auth() {
   return instance;
 }
 
-export type SignedInUser = { id: string; email: string; name: string };
+export type SignedInUser = { id: string; email: string; name: string; isAdmin: boolean };
 
 /** The signed-in, allowlisted user for these request headers, or null. */
 export async function getUser(headers: Headers): Promise<SignedInUser | null> {
   if (!process.env.BETTER_AUTH_SECRET) return null;
   const result = await auth().api.getSession({ headers });
   if (!result || !isAllowedEmail(result.user.email, allowlist())) return null;
-  return { id: result.user.id, email: result.user.email, name: result.user.name };
+  return {
+    id: result.user.id,
+    email: result.user.email,
+    name: result.user.name,
+    isAdmin: isAllowedEmail(result.user.email, lists().admins),
+  };
+}
+
+/** The signed-in user if they are an admin (ADMIN_EMAILS), else null. */
+export async function getAdmin(headers: Headers): Promise<SignedInUser | null> {
+  const user = await getUser(headers);
+  return user?.isAdmin ? user : null;
 }

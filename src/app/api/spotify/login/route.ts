@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
-import { getUser } from "@/lib/access/auth";
+import { getAdmin } from "@/lib/access/auth";
 import { redirectUri, requestOrigin, STATE_COOKIE, STATE_MAX_AGE } from "@/lib/spotify/oauth";
 import { authorizeUrl } from "@/lib/spotify/tokens";
 
@@ -12,8 +12,8 @@ export async function GET(request: NextRequest) {
   if (new URL(origin).hostname === "localhost") {
     return NextResponse.redirect(new URL("/kontroller?spotify=localhost", origin));
   }
-  // Connecting an account needs a signed-in user; an approved device alone may only play music.
-  if (!(await getUser(request.headers))) {
+  // Connecting the household account is admin-only; approved devices and other users may only play music.
+  if (!(await getAdmin(request.headers))) {
     return NextResponse.redirect(new URL("/logg-inn?neste=%2Fkontroller%3Fvis%3Dmusikk", origin));
   }
   const state = randomBytes(24).toString("base64url");

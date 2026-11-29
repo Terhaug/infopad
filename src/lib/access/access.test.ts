@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isAllowedEmail, parseAllowlist } from "./allowlist";
+import { accessLists, isAllowedEmail, parseAllowlist } from "./allowlist";
 import { hashDeviceToken, looksLikeDeviceToken, newDeviceToken } from "./device-token";
 
 describe("allowlist", () => {
@@ -42,5 +42,21 @@ describe("safeNextPath", () => {
     expect(safeNextPath("https://evil.example")).toBe("/");
     expect(safeNextPath(undefined, "/enheter")).toBe("/enheter");
     expect(safeNextPath(["/energi", "/x"])).toBe("/energi");
+  });
+});
+
+describe("accessLists", () => {
+  it("admins are always allowed; allowed users are not admins", () => {
+    const { allowed, admins } = accessLists({
+      ALLOWED_EMAILS: "partner@example.com",
+      ADMIN_EMAILS: "Me@example.com",
+    });
+    expect(isAllowedEmail("me@example.com", allowed)).toBe(true);
+    expect(isAllowedEmail("partner@example.com", allowed)).toBe(true);
+    expect(isAllowedEmail("me@example.com", admins)).toBe(true);
+    expect(isAllowedEmail("partner@example.com", admins)).toBe(false);
+  });
+  it("has no admin when ADMIN_EMAILS is empty (fails closed)", () => {
+    expect(accessLists({ ALLOWED_EMAILS: "me@example.com" }).admins.size).toBe(0);
   });
 });

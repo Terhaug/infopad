@@ -59,7 +59,7 @@ Set them in `.env.local` locally and in Vercel (Settings → Environment Variabl
   httpOnly cookie, approved by a signed-in user on **Enheter**; only a SHA-256 hash is stored, and it
   can be revoked) or a **signed-in user** (Google via Better Auth, email in `ALLOWED_EMAILS`).
   Otherwise pages redirect to `/logg-inn` and API routes return 401. Fails closed if the check errors.
-  Connecting/disconnecting Spotify and approving/revoking devices always need a signed-in user.
+  Connecting/disconnecting Spotify and approving/revoking devices need a signed-in **admin**.
 - **Rendering**: the page shell is static. Each widget is an async Server Component that calls
   `connection()` inside its own `<Suspense>`, so it renders per request and reads from the
   Next.js fetch cache, which persists across serverless instances on Vercel.
@@ -127,8 +127,12 @@ App icons: `node scripts/generate-app-icons.mjs` regenerates `public/icons/` fro
 ## Sign-in and devices
 
 - **Google sign-in** via [Better Auth](https://www.better-auth.com) (`src/lib/access/auth.ts`), sessions
-  in Neon. Only emails in `ALLOWED_EMAILS` get an account or a session (checked in Better Auth hooks and
-  again on every request). Google's OAuth tokens are encrypted at rest. No passwords.
+  in Neon. Only emails in `ALLOWED_EMAILS` or `ADMIN_EMAILS` get an account or a session (checked in
+  Better Auth hooks and again on every request). Google's OAuth tokens are encrypted at rest. No passwords.
+- **Roles:** _admin_ (`ADMIN_EMAILS`) approves/revokes devices and connects/disconnects Spotify.
+  _Allowed users_ use InfoPad while signed in. _Approved devices_ view and control without a sign-in.
+  Anyone else only ever sees the sign-in page. Adding a person = add their email to the env var (and as a
+  test user in Google), then redeploy.
 - **Setup (Google Cloud Console, free):** OAuth consent screen _External_, publishing status **Testing**
   with your Google accounts as **test users** (Google then refuses everyone else too). OAuth client
   _Web application_ with redirect URIs `https://<your-vercel-domain>/api/auth/callback/google` and
