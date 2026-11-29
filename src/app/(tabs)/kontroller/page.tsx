@@ -10,6 +10,7 @@ const RESULT_MESSAGES: Record<string, string> = {
   ok: "Spotify er koblet til.",
   avbrutt: "Tilkoblingen ble avbrutt.",
   feil: "Kunne ikke koble til Spotify. Prøv igjen.",
+  localhost: "Spotify godtar ikke localhost. Åpne http://127.0.0.1:3000 (og lås opp der) i stedet.",
 };
 
 /**

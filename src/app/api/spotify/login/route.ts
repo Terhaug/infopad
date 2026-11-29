@@ -5,6 +5,11 @@ import { authorizeUrl } from "@/lib/spotify/tokens";
 
 /** "Koble til Spotify": send the browser to Spotify's consent page with a one-time state. */
 export function GET(request: NextRequest) {
+  // Spotify rejects "localhost" redirect URIs (only 127.0.0.1 is allowed for local development),
+  // and cookies are per host, so explain it instead of sending the user to a Spotify error page.
+  if (request.nextUrl.hostname === "localhost") {
+    return NextResponse.redirect(new URL("/kontroller?spotify=localhost", request.url));
+  }
   const state = randomBytes(24).toString("base64url");
   const response = NextResponse.redirect(authorizeUrl(state, redirectUri(request.nextUrl.origin)));
   response.cookies.set(STATE_COOKIE, state, {
