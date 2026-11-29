@@ -69,6 +69,16 @@ export async function searchSpotify(query: string): Promise<ActionResult<SearchR
   return run(() => spotify.search(query));
 }
 
+/** Songs and albums for an artist from the search results. */
+export async function artistDetails(
+  artistUri: string,
+  name: string,
+): Promise<ActionResult<spotify.ArtistDetails>> {
+  const id = /^spotify:artist:([A-Za-z0-9]+)$/.exec(artistUri)?.[1];
+  if (!id) return { ok: false, message: "Ugyldig artist." };
+  return run(() => spotify.artistDetails(id, name));
+}
+
 export async function disconnectSpotify() {
   return run(() => disconnect().then(ok));
 }

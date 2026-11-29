@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { mapDevices, mapPlayback, mapPlaylists, mapSearch, pickImage, playerErrorMessage } from "./map";
+import {
+  mapArtistAlbums,
+  mapArtistTracks,
+  mapDevices,
+  mapPlayback,
+  mapPlaylists,
+  mapSearch,
+  pickImage,
+  playerErrorMessage,
+} from "./map";
 
 const images = [
   { url: "big", width: 640 },
@@ -105,5 +114,54 @@ describe("playerErrorMessage", () => {
   it("explains the common player errors in Norwegian", () => {
     expect(playerErrorMessage(403, "PREMIUM_REQUIRED")).toMatch(/Premium/);
     expect(playerErrorMessage(404, "NO_ACTIVE_DEVICE")).toMatch(/Ingen aktiv enhet/);
+  });
+});
+
+describe("artists in search", () => {
+  it("lists artists first", () => {
+    const results = mapSearch({
+      tracks: { items: [{ uri: "t", name: "Song", duration_ms: 1, artists: [{ name: "A" }] }] },
+      artists: { items: [{ uri: "spotify:artist:a1", id: "a1", name: "Adele", images }] },
+    });
+    expect(results.map((r) => [r.kind, r.title, r.subtitle])).toEqual([
+      ["artist", "Adele", "Artist"],
+      ["track", "Song", "A"],
+    ]);
+  });
+});
+
+describe("mapArtistTracks", () => {
+  const track = (uri: string, name: string, ids: string[]) => ({
+    uri,
+    name,
+    duration_ms: 1,
+    artists: ids.map((id) => ({ id, name: id })),
+  });
+  it("keeps only the artist's songs, merges pages and drops duplicates", () => {
+    const pages = [
+      { tracks: { items: [track("1", "Hello", ["a1"]), track("2", "Other", ["b2"])] } },
+      { tracks: { items: [track("3", "hello", ["a1"]), track("4", "Skyfall", ["a1", "c3"]), null] } },
+    ];
+    expect(mapArtistTracks(pages, "a1").map((t) => t.title)).toEqual(["Hello", "Skyfall"]);
+  });
+  it("stops at max", () => {
+    const pages = [{ tracks: { items: [track("1", "A", ["a1"]), track("2", "B", ["a1"])] } }];
+    expect(mapArtistTracks(pages, "a1", 1)).toHaveLength(1);
+  });
+});
+
+describe("mapArtistAlbums", () => {
+  it("sorts newest first and shows the year", () => {
+    const albums = mapArtistAlbums({
+      items: [
+        { uri: "old", name: "19", release_date: "2008-01-28" },
+        null,
+        { uri: "new", name: "30", release_date: "2021-11-19" },
+      ],
+    });
+    expect(albums.map((a) => [a.title, a.subtitle])).toEqual([
+      ["30", "Album · 2021"],
+      ["19", "Album · 2008"],
+    ]);
   });
 });

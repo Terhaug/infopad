@@ -1,5 +1,7 @@
 import "server-only";
 import {
+  mapArtistAlbums,
+  mapArtistTracks,
   mapDevices,
   mapPlayback,
   mapPlaylists,
@@ -13,6 +15,8 @@ import {
 import { getAccessToken, invalidateAccessToken } from "./tokens";
 
 const BASE = "https://api.spotify.com/v1";
+
+type RawSearchPage = Parameters<typeof mapArtistTracks>[0][number];
 
 export class SpotifyError extends Error {
   constructor(
@@ -45,6 +49,8 @@ async function call<T>(path: string, init: RequestInit = {}, retried = false): P
     }
     throw new SpotifyError(res.status, reason, Number(res.headers.get("retry-after")) || undefined);
   }
+  // Commands (play, queue, …) may answer with an empty body or plain text (e.g. a snapshot id).
+  if (!res.headers.get("content-type")?.includes("application/json")) return null;
   const text = await res.text();
   return text ? (JSON.parse(text) as T) : null;
 }
@@ -91,7 +97,35 @@ export async function getPlaylists(): Promise<PlaylistItem[]> {
   return mapPlaylists(await call("/me/playlists?limit=50"));
 }
 
+/**
+ * Songs, artists, albums and playlists. No `market=from_token`: that needs the
+ * `user-read-private` scope (403 "Insufficient client scope" without it).
+ */
 export async function search(query: string): Promise<SearchResult[]> {
   const q = encodeURIComponent(query.trim().slice(0, 100));
-  return mapSearch(await call(`/search?q=${q}&type=track,album,playlist&limit=6&market=from_token`));
+  return mapSearch(await call(`/search?q=${q}&type=artist,track,album,playlist&limit=5`));
+}
+
+export type ArtistDetails = { tracks: SearchResult[]; albums: SearchResult[] };
+
+/**
+ * An artist's songs and albums. `/artists/{id}/top-tracks` is forbidden for development-mode apps,
+ * so songs come from `artist:"Name"` searches (Spotify returns ~5 per page; fetch a few pages).
+ */
+export async function artistDetails(artistId: string, name: string): Promise<ArtistDetails> {
+  const q = encodeURIComponent(`artist:"${name.replaceAll('"', "").slice(0, 80)}"`);
+  // Albums: max limit is 10 for this app ("Invalid limit" above). Search pages hold 2–5 songs each.
+  const [albums, ...pages] = await Promise.allSettled([
+    call(`/artists/${artistId}/albums?include_groups=album,single&limit=10`),
+    ...[0, 5, 10, 15, 20, 25].map((offset) =>
+      call<RawSearchPage>(`/search?q=${q}&type=track&limit=5&offset=${offset}`),
+    ),
+  ]);
+  const okPages = pages.flatMap((p) => (p.status === "fulfilled" ? [p.value] : []));
+  // Only fail if nothing at all came back; one failed page shouldn't hide the rest.
+  if (albums.status === "rejected" && okPages.length === 0) throw albums.reason;
+  return {
+    tracks: mapArtistTracks(okPages, artistId),
+    albums: albums.status === "fulfilled" ? mapArtistAlbums(albums.value as never) : [],
+  };
 }

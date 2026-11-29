@@ -1,6 +1,8 @@
 "use client";
 
 import {
+  ChevronLeft,
+  ChevronRight,
   Laptop,
   ListMusic,
   ListPlus,
@@ -20,6 +22,7 @@ import {
 import Image from "next/image";
 import { useEffect, useRef, useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
 import {
+  artistDetails,
   disconnectSpotify,
   listPlaylists,
   playUri,
@@ -35,6 +38,7 @@ import {
 } from "@/app/spotify-actions";
 import { ControlCard } from "@/components/controls/control-card";
 import { SPOTIFY } from "@/config/infopad";
+import type { ArtistDetails } from "@/lib/spotify/api";
 import type { Device, NowPlaying, PlaylistItem, SearchResult } from "@/lib/spotify/map";
 import { cn } from "@/lib/utils";
 import { useSpotifyState } from "./use-spotify-state";
@@ -423,6 +427,9 @@ function Browse({
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResult[]>([]);
   const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const [artist, setArtist] = useState<SearchResult | null>(null);
+  const [artistData, setArtistData] = useState<ArtistDetails | "loading" | null>(null);
   const [confirmDisconnect, setConfirmDisconnect] = useState(false);
 
   useEffect(() => {
@@ -439,14 +446,29 @@ function Browse({
       setSearching(true);
       const r = await searchSpotify(query);
       setResults(r.ok ? r.data : []);
+      setSearchError(r.ok ? null : r.message);
       setSearching(false);
     }, 450);
     return () => clearTimeout(id);
   }, [query]);
 
+  const openArtist = async (row: SearchResult) => {
+    setArtist(row);
+    setArtistData("loading");
+    const r = await artistDetails(row.uri, row.title);
+    setArtistData(r.ok ? r.data : { tracks: [], albums: [] });
+    if (!r.ok) setSearchError(r.message);
+  };
+  const closeArtist = () => {
+    setArtist(null);
+    setArtistData(null);
+  };
+
+  const toRow = (r: SearchResult): Row => ({ ...r, queue: r.kind === "track" });
   const rows: Row[] =
     tab === "playlists"
       ? (playlists ?? []).map((p) => ({
+          kind: "playlist",
           uri: p.uri,
           title: p.name,
           subtitle: p.owner,
@@ -455,7 +477,17 @@ function Browse({
         }))
       : query.trim().length < 2
         ? []
-        : results.map((r) => ({ ...r, queue: r.kind === "track" }));
+        : results.map(toRow);
+
+  const renderRow = (row: Row) => (
+    <ResultRow
+      key={row.uri}
+      row={row}
+      onPlay={() => act(() => playUri(row.uri, deviceId))}
+      onQueue={row.queue ? () => act(() => queueUri(row.uri, deviceId)) : undefined}
+      onOpen={row.kind === "artist" ? () => void openArtist(row) : undefined}
+    />
+  );
 
   return (
     <div className="flex min-h-0 flex-col gap-3 rounded-lg bg-secondary/40 p-3">
@@ -468,15 +500,40 @@ function Browse({
         </TabButton>
       </div>
 
-      {tab === "search" && (
+      {tab === "search" && !artist && (
         <input
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Sang, album eller spilleliste"
+          placeholder="Artist, sang, album eller spilleliste"
           aria-label="Søk i Spotify"
           className="h-12 rounded-full bg-secondary px-5 text-lg outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
         />
+      )}
+
+      {tab === "search" && artist && (
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={closeArtist}
+            className="flex items-center gap-1 rounded-full bg-secondary px-3 py-2 text-base text-muted-foreground"
+          >
+            <ChevronLeft className="size-4" aria-hidden /> Tilbake
+          </button>
+          <span className="relative size-10 shrink-0 overflow-hidden rounded-full bg-muted">
+            {artist.imageUrl && (
+              <Image src={artist.imageUrl} alt="" fill unoptimized className="object-cover" sizes="40px" />
+            )}
+          </span>
+          <span className="min-w-0 flex-1 truncate text-xl font-medium">{artist.title}</span>
+          <button
+            type="button"
+            onClick={() => act(() => playUri(artist.uri, deviceId))}
+            className="flex items-center gap-2 rounded-full bg-foreground px-4 py-2 text-base text-background"
+          >
+            <Play className="size-4" aria-hidden /> Spill artist
+          </button>
+        </div>
       )}
 
       <ul className="-mx-2 min-h-0 flex-1 overflow-y-auto">
@@ -486,15 +543,35 @@ function Browse({
         {tab === "playlists" && playlists?.length === 0 && (
           <li className="px-2 text-muted-foreground">Fant ingen spillelister.</li>
         )}
-        {tab === "search" && searching && <li className="px-2 text-muted-foreground">Søker …</li>}
-        {rows.map((row) => (
-          <ResultRow
-            key={row.uri}
-            row={row}
-            onPlay={() => act(() => playUri(row.uri, deviceId))}
-            onQueue={row.queue ? () => act(() => queueUri(row.uri, deviceId)) : undefined}
-          />
-        ))}
+        {tab === "search" && searchError && <li className="px-2 text-alert">{searchError}</li>}
+
+        {tab === "search" && artist ? (
+          artistData === "loading" ? (
+            <li className="px-2 text-muted-foreground">Henter sanger …</li>
+          ) : (
+            artistData && (
+              <>
+                <SectionLabel>Sanger</SectionLabel>
+                {artistData.tracks.length === 0 && (
+                  <li className="px-2 text-muted-foreground">Fant ingen sanger.</li>
+                )}
+                {artistData.tracks.map((t) => renderRow(toRow(t)))}
+                {artistData.albums.length > 0 && <SectionLabel>Album og singler</SectionLabel>}
+                {artistData.albums.map((a) => renderRow(toRow(a)))}
+              </>
+            )
+          )
+        ) : (
+          <>
+            {tab === "search" && searching && <li className="px-2 text-muted-foreground">Søker …</li>}
+            {tab === "search" &&
+              !searching &&
+              query.trim().length >= 2 &&
+              results.length === 0 &&
+              !searchError && <li className="px-2 text-muted-foreground">Ingen treff.</li>}
+            {rows.map(renderRow)}
+          </>
+        )}
       </ul>
 
       <div className="flex justify-end">
@@ -514,13 +591,48 @@ function Browse({
   );
 }
 
-type Row = { uri: string; title: string; subtitle: string; imageUrl: string | null; queue: boolean };
+function SectionLabel({ children }: { children: ReactNode }) {
+  return (
+    <li className="px-2 pt-2 pb-1 text-xs font-medium tracking-[0.18em] text-muted-foreground uppercase">
+      {children}
+    </li>
+  );
+}
 
-function ResultRow({ row, onPlay, onQueue }: { row: Row; onPlay: () => void; onQueue?: () => void }) {
+type Row = {
+  kind: SearchResult["kind"];
+  uri: string;
+  title: string;
+  subtitle: string;
+  imageUrl: string | null;
+  queue: boolean;
+};
+
+function ResultRow({
+  row,
+  onPlay,
+  onQueue,
+  onOpen,
+}: {
+  row: Row;
+  onPlay: () => void;
+  onQueue?: () => void;
+  /** Artists: tapping the row opens their songs; ▶ still plays right away. */
+  onOpen?: () => void;
+}) {
   return (
     <li className="flex items-center gap-3 rounded-lg px-2 py-1.5">
-      <button type="button" onClick={onPlay} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-        <span className="relative size-12 shrink-0 overflow-hidden rounded-md bg-muted">
+      <button
+        type="button"
+        onClick={onOpen ?? onPlay}
+        className="flex min-w-0 flex-1 items-center gap-3 text-left"
+      >
+        <span
+          className={cn(
+            "relative size-12 shrink-0 overflow-hidden bg-muted",
+            row.kind === "artist" ? "rounded-full" : "rounded-md",
+          )}
+        >
           {row.imageUrl && (
             <Image src={row.imageUrl} alt="" fill unoptimized className="object-cover" sizes="48px" />
           )}
@@ -529,6 +641,7 @@ function ResultRow({ row, onPlay, onQueue }: { row: Row; onPlay: () => void; onQ
           <span className="truncate text-lg">{row.title}</span>
           {row.subtitle && <span className="truncate text-sm text-muted-foreground">{row.subtitle}</span>}
         </span>
+        {onOpen && <ChevronRight className="ml-auto size-5 shrink-0 text-muted-foreground" aria-hidden />}
       </button>
       {onQueue && (
         <button

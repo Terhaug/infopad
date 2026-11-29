@@ -4,7 +4,7 @@
  */
 
 type RawImage = { url: string; width?: number | null };
-type RawArtist = { name: string };
+type RawArtist = { name: string; id?: string };
 type RawTrack = {
   type?: string;
   uri: string;
@@ -126,33 +126,45 @@ export function mapPlaylists(raw: { items?: (RawPlaylist | null)[] } | null): Pl
 }
 
 export type SearchResult = {
-  kind: "track" | "album" | "playlist";
+  kind: "track" | "album" | "playlist" | "artist";
   uri: string;
   title: string;
   subtitle: string;
   imageUrl: string | null;
 };
 
+type RawArtistFull = { uri: string; id: string; name: string; images?: RawImage[] };
+type RawAlbum = {
+  uri: string;
+  name: string;
+  artists?: RawArtist[];
+  images?: RawImage[];
+  release_date?: string;
+};
+
 type RawSearch = {
   tracks?: { items?: (RawTrack | null)[] };
+  artists?: { items?: (RawArtistFull | null)[] };
   albums?: { items?: ({ uri: string; name: string; artists?: RawArtist[]; images?: RawImage[] } | null)[] };
   playlists?: { items?: (RawPlaylist | null)[] };
 };
 
+const trackResult = (t: RawTrack): SearchResult => ({
+  kind: "track",
+  uri: t.uri,
+  title: t.name,
+  subtitle: (t.artists ?? []).map((a) => a.name).join(", "),
+  imageUrl: pickImage(t.album?.images, 60),
+});
+
+/** Search results: artists first (what people usually mean), then songs, albums, playlists. */
 export function mapSearch(raw: RawSearch | null): SearchResult[] {
-  const tracks = (raw?.tracks?.items ?? []).flatMap((t): SearchResult[] =>
-    t
-      ? [
-          {
-            kind: "track",
-            uri: t.uri,
-            title: t.name,
-            subtitle: (t.artists ?? []).map((a) => a.name).join(", "),
-            imageUrl: pickImage(t.album?.images, 60),
-          },
-        ]
+  const artists = (raw?.artists?.items ?? []).flatMap((a): SearchResult[] =>
+    a
+      ? [{ kind: "artist", uri: a.uri, title: a.name, subtitle: "Artist", imageUrl: pickImage(a.images, 60) }]
       : [],
   );
+  const tracks = (raw?.tracks?.items ?? []).flatMap((t): SearchResult[] => (t ? [trackResult(t)] : []));
   const albums = (raw?.albums?.items ?? []).flatMap((a): SearchResult[] =>
     a
       ? [
@@ -173,7 +185,42 @@ export function mapSearch(raw: RawSearch | null): SearchResult[] {
     subtitle: `Spilleliste${p.owner ? ` · ${p.owner}` : ""}`,
     imageUrl: p.imageUrl,
   }));
-  return [...tracks, ...albums, ...playlists];
+  return [...artists, ...tracks, ...albums, ...playlists];
+}
+
+/**
+ * Songs by one artist from `artist:"Name"` searches (Spotify blocks /artists/{id}/top-tracks for
+ * development-mode apps). Several pages are merged; keeps only tracks that credit this artist,
+ * without duplicates (same song on album + single counts once by name).
+ */
+export function mapArtistTracks(pages: (RawSearch | null)[], artistId: string, max = 20): SearchResult[] {
+  const seen = new Set<string>();
+  const out: SearchResult[] = [];
+  for (const page of pages) {
+    for (const t of page?.tracks?.items ?? []) {
+      if (!t || !(t.artists ?? []).some((a) => a.id === artistId)) continue;
+      const key = t.name.toLocaleLowerCase("nb-NO");
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(trackResult(t));
+      if (out.length >= max) return out;
+    }
+  }
+  return out;
+}
+
+/** An artist's albums and singles, newest first. */
+export function mapArtistAlbums(raw: { items?: (RawAlbum | null)[] } | null): SearchResult[] {
+  return (raw?.items ?? [])
+    .filter((a): a is RawAlbum => a !== null)
+    .sort((a, b) => (b.release_date ?? "").localeCompare(a.release_date ?? ""))
+    .map((a) => ({
+      kind: "album",
+      uri: a.uri,
+      title: a.name,
+      subtitle: a.release_date ? `Album · ${a.release_date.slice(0, 4)}` : "Album",
+      imageUrl: pickImage(a.images, 60),
+    }));
 }
 
 /** Norwegian message for Spotify's player error reasons. */

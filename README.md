@@ -140,6 +140,9 @@ App icons: `node scripts/generate-app-icons.mjs` regenerates `public/icons/` fro
   table. Access tokens are refreshed on the server; tokens never reach the browser or the logs.
 - **Polling:** `/api/spotify/state` every 5 s while Kontroller is open; the mini player every 30 s on Hjem
   (landscape only), paused during the night pause. Controls are Server Actions (`src/app/spotify-actions.ts`).
+- **Spotify limits for this app (Development mode):** `/artists/{id}/top-tracks` is forbidden, so an
+  artist's songs come from `artist:"Name"` searches; artist albums allow at most `limit=10`; search
+  can't use `market=from_token` without the `user-read-private` scope.
 - **Schema changes:** edit `src/db/schema.ts`, then `pnpm db:generate` and `pnpm db:migrate`.
 
 ## Project layout
