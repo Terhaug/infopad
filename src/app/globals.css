@@ -160,15 +160,17 @@
  * Fluid scale for tablets and larger: the layout is designed at 80rem x 50rem (landscape,
  * 1280x800 at 16px) and 50rem x 80rem (portrait). The root font size follows the screen so
  * the whole dashboard fits one screen on any tablet/TV. Phones keep 16px and scroll.
+ * --fit (FitFrame) shrinks it further when the real device still overflows (kiosk browser bars,
+ * Android font size / text zoom, more data than usual).
  */
 @media (min-width: 768px) and (orientation: landscape) {
   html {
-    font-size: clamp(11px, min(1.25vw, 2vh), 26px);
+    font-size: calc(clamp(8px, min(1.25vw, 2vh), 26px) * var(--fit, 1));
   }
 }
 @media (min-width: 768px) and (orientation: portrait) {
   html {
-    font-size: clamp(11px, min(2vw, 1.25vh), 26px);
+    font-size: calc(clamp(8px, min(2vw, 1.25vh), 26px) * var(--fit, 1));
   }
 }
 

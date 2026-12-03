@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { DeviceApproval, RevokeButton } from "@/components/access/device-controls";
 import { SignInButton, SignOutButton } from "@/components/access/sign-in-button";
+import { ScreenInfo } from "@/components/fit-screen";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/widget";
 import { getUser } from "@/lib/access/auth";
@@ -24,6 +25,9 @@ export default function DevicesPage() {
       <Suspense fallback={<Skeleton className="h-64" />}>
         <Devices />
       </Suspense>
+      <p className="pl-1 text-sm text-muted-foreground">
+        Denne skjermen: <ScreenInfo />
+      </p>
     </section>
   );
 }
